@@ -3,8 +3,7 @@
 
 // Base labels
 
-use fent_derive::Resource;
-use fent_ecs::system::impl_param::command::Commands;
+use fent_ecs::prelude::*;
 
 use crate::{app::App, lifecycle::ScheduleLabel, plugins::Plugin};
 

@@ -7,13 +7,10 @@ pub mod prelude {
         plugins::Plugin,
     };
     pub use stellar_derive::ScheduleLabel;
-    pub use stellar_input::keyboard::{KeyCode, KeyEvent};
+    pub use stellar_gpu::prelude::*;
+    pub use stellar_input::prelude::*;
     pub use stellar_log::{LogLevel, LogPlugin};
-    pub use stellar_renderer::{RendererPlugin, vertex::Vertex};
-    pub use stellar_window::{
-        PrimaryWindow, WindowCloseRequested, WindowPlugin, WindowResized,
-        window::{Window, WindowSize},
-    };
+    pub use stellar_window::prelude::*;
 
     pub use fent_ecs::prelude::*;
     pub use log::*;
@@ -21,15 +18,16 @@ pub mod prelude {
 
 #[cfg(test)]
 mod test {
+
     use crate::prelude::*;
 
     #[test]
     fn base_window() {
         App::default()
             .add_plugin(BasePlugin)
-            .add_plugin(LogPlugin::trace())
+            .add_plugin(LogPlugin::debug())
             .add_plugin(WindowPlugin::default())
-            .add_plugin(RendererPlugin)
+            .add_plugin(GpuPlugin)
             .run();
     }
 }

@@ -1,5 +1,5 @@
 [package]
-name = "stellar_renderer"
+name = "stellar_gpu"
 version = "0.1.0"
 edition = "2024"
 
@@ -8,14 +8,17 @@ fent_ecs.workspace = true
 
 log.workspace = true
 
-glam.workspace = true
-
 stellar_app = { path = "../stellar_app" }
 stellar_derive = { path = "../stellar_derive" }
 stellar_window = { path = "../stellar_window" }
 
-vulkano = "0.35.2"
+wgpu = "30.0.2"
+pollster = "1.0.3"
+bytemuck = { version = "1.25.2", features = ["derive"] }
 
-ash = "0.38.0"
+glam = "0.34.3"
 
-glfw = { version = "0.63.0", features = ["vulkan"] }
+glfw = "0.63.0"
+
+[dev-dependencies]
+stellar_log = { path = "../stellar_log" }

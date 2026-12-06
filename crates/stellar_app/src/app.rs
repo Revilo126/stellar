@@ -1,5 +1,5 @@
 //! Contains the base [`App`] structure.
-use fent_ecs::{component::resource::Resource, system::IntoSystem, world::World};
+use fent_ecs::{component::resource::Resource as ResourceTrait, prelude::*};
 
 use crate::{
     base::{AppState, Exit},
@@ -27,7 +27,7 @@ impl Default for App {
 }
 
 impl App {
-    pub fn insert_resource<R: Resource>(&mut self, resource: R) -> &mut Self {
+    pub fn insert_resource<R: ResourceTrait>(&mut self, resource: R) -> &mut Self {
         self.world.insert_resource(resource);
 
         self

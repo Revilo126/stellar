@@ -132,7 +132,7 @@ fn sync_windows(
 
         cmd.insert_component(entity, GlfwWindowId(id));
 
-        if !config.vulkan {
+        if !config.render {
             cmd.insert_component(entity, NoRenderer);
         }
 

@@ -1,11 +1,11 @@
-use fent_derive::Component;
+use fent_ecs::prelude::*;
 
 #[derive(Component, Clone)]
 pub struct Window {
     pub(crate) title: String,
     pub(crate) inner_size: WindowSize,
     pub(crate) resizable: bool,
-    pub(crate) vulkan: bool,
+    pub(crate) render: bool,
 }
 
 impl Default for Window {
@@ -14,7 +14,7 @@ impl Default for Window {
             title: "Stellar Window".to_string(),
             inner_size: (1280, 720).into(),
             resizable: true,
-            vulkan: true,
+            render: true,
         }
     }
 }
@@ -22,6 +22,14 @@ impl Default for Window {
 impl Window {
     pub fn set_title(&mut self, title: String) {
         self.title = title;
+    }
+
+    pub fn title(&self) -> &String {
+        &self.title
+    }
+
+    pub fn inner_size(&self) -> &WindowSize {
+        &self.inner_size
     }
 }
 

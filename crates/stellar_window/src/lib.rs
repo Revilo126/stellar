@@ -1,13 +1,6 @@
 //! Window module for the Stellar engine
 
-use fent_derive::{Component, Event, Resource};
-use fent_ecs::{
-    entity::Entity,
-    system::{
-        chain_system::IntoSystemTuple,
-        impl_param::{Res, ResMut, command::Commands},
-    },
-};
+use fent_ecs::prelude::*;
 
 use stellar_app::{
     app::App,
@@ -22,6 +15,13 @@ use crate::{
 
 pub mod glfw;
 pub mod window;
+
+pub mod prelude {
+    pub use crate::{
+        NoRenderer, PrimaryWindow, WindowCloseRequested, WindowPlugin, WindowResized,
+        window::{Window, WindowSize},
+    };
+}
 
 #[derive(Component)]
 pub struct PrimaryWindow;

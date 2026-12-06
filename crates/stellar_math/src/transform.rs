@@ -1,4 +1,4 @@
-use fent_derive::Component;
+use fent_ecs::prelude::*;
 use glam::{Quat, Vec3};
 
 #[allow(dead_code)]
