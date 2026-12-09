@@ -1,5 +1,6 @@
 mod bind_group;
 mod buffer;
+mod colour;
 mod command;
 mod context;
 mod depth;
@@ -9,6 +10,7 @@ mod gpu;
 mod pass;
 mod pipeline;
 mod shader;
+mod submissions;
 mod surface;
 mod texture;
 
@@ -16,18 +18,22 @@ pub mod prelude {
 
     pub use wgpu;
 
-    pub use crate::bind_group::{BindGroupLayouts, sampler_entry, texture_entry, uniform_entry};
-    pub use crate::buffer::{IndexBuffer, UniformBuffer, VertexBuffer};
-    pub use crate::command::{RenderCommand, RenderCommands, WindowTarget};
-    pub use crate::context::RenderContext;
-    pub use crate::depth::DepthTarget;
-    pub use crate::gpu::Gpu;
-    pub use crate::pass::{DepthConfig, PassConfig, PassConfigs};
-    pub use crate::pipeline::{PipelineCache, PipelineDesc, VertexLayout};
-    pub use crate::shader::Shader;
-    pub use crate::surface::WindowSurface;
-    pub use crate::texture::{Texture, TextureDesc};
-    pub use crate::{GpuPlugin, Render, RenderBegin, RenderEnd};
+    pub use crate::{
+        GpuPlugin, Render, RenderBegin, RenderEnd,
+        bind_group::{BindGroupLayouts, sampler_entry, texture_entry, uniform_entry},
+        buffer::{IndexBuffer, UniformBuffer, VertexBuffer},
+        colour::ColourExt,
+        command::{RenderCommand, RenderCommands, WindowTarget},
+        context::{LAYER_2D, LAYER_3D, LAYER_UI, RenderContext},
+        depth::DepthTarget,
+        gpu::Gpu,
+        pass::{DepthConfig, PassConfig, PassConfigs},
+        pipeline::{PipelineCache, PipelineDesc, VertexLayout},
+        shader::Shader,
+        submissions::{Submissions, Submitted},
+        surface::WindowSurface,
+        texture::{Texture, TextureDesc},
+    };
 }
 
 use bind_group::BindGroupLayouts;
@@ -37,13 +43,11 @@ use frame::{frame_begin, frame_finish};
 use gpu::init_gpu;
 use pass::PassConfigs;
 use pipeline::PipelineCache;
-use stellar_app::{
-    app::App,
-    base::{First, Startup},
-    plugins::Plugin,
-};
+use stellar_app::prelude::*;
 use stellar_derive::ScheduleLabel;
 use surface::{init_surfaces, on_resize};
+
+use crate::submissions::Submissions;
 
 #[derive(ScheduleLabel)]
 #[schedule(priority = 3000)]
@@ -61,7 +65,12 @@ pub struct GpuPlugin;
 
 impl Plugin for GpuPlugin {
     fn build(&self, app: &mut App) {
-        app.add_system(Startup, setup_gpu)
+        app.insert_resource(FrameQueue::default())
+            .insert_resource(PassConfigs::default())
+            .insert_resource(PipelineCache::default())
+            .insert_resource(BindGroupLayouts::default())
+            .insert_resource(Submissions::default())
+            .add_system(Startup, setup_resize_event)
             .add_system(First, init_gpu)
             .add_system(First, init_surfaces)
             .add_system(RenderBegin, frame_begin)
@@ -69,10 +78,6 @@ impl Plugin for GpuPlugin {
     }
 }
 
-fn setup_gpu(mut cmd: Commands) {
-    cmd.insert_resource(FrameQueue::default());
-    cmd.insert_resource(PassConfigs::default());
-    cmd.insert_resource(PipelineCache::default());
-    cmd.insert_resource(BindGroupLayouts::default());
+fn setup_resize_event(mut cmd: Commands) {
     cmd.on(on_resize);
 }

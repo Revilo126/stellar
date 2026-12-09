@@ -43,6 +43,10 @@ impl PassConfigs {
         self.configs.sort_by_key(|c| c.layer);
     }
 
+    pub fn get(&self, layer: u8) -> Option<&PassConfig> {
+        self.configs.iter().find(|c| c.layer == layer)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &PassConfig> {
         self.configs.iter()
     }

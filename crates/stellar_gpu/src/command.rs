@@ -1,5 +1,7 @@
 use fent_ecs::prelude::*;
 
+use crate::submissions::Submissions;
+
 pub trait RenderCommand: Send + Sync + 'static {
     fn run(&self, pass: &mut wgpu::RenderPass<'_>);
 }
@@ -34,9 +36,11 @@ pub(crate) struct QueuedCommand {
     pub(crate) command: Box<dyn RenderCommand>,
 }
 
+#[allow(clippy::type_complexity)]
 #[derive(Default)]
 pub struct RenderCommands {
     pub(crate) commands: Vec<QueuedCommand>,
+    pub(crate) pending: Vec<Box<dyn FnOnce(&mut Submissions) + Send + Sync>>,
 }
 
 #[derive(Resource, Default)]

@@ -2,11 +2,7 @@
 
 use fent_ecs::prelude::*;
 
-use stellar_app::{
-    app::App,
-    base::{AppState, Exit, First, Startup},
-    plugins::Plugin,
-};
+use stellar_app::prelude::*;
 
 use crate::{
     glfw::{glfw_drop, glfw_frame_begin, glfw_init, glfw_update_windows},

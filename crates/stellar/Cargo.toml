@@ -6,13 +6,14 @@ edition = "2024"
 [dependencies]
 fent_ecs.workspace = true
 
-log.workspace = true
+stellar_app.workspace = true
+stellar_derive.workspace = true
+stellar_gpu.workspace = true
+stellar_input.workspace = true
+stellar_log.workspace = true
+stellar_math.workspace = true
+stellar_render_3d.workspace = true
+stellar_window.workspace = true
 
-stellar_app = { path = "../stellar_app", version = "0.1.0" }
-stellar_derive = { path = "../stellar_derive", version = "0.1.0" }
-stellar_gpu = { path = "../stellar_gpu", version = "0.1.0" }
-stellar_input = { path = "../stellar_input", version = "0.1.0" }
-stellar_log = { path = "../stellar_log", version = "0.1.0" }
-stellar_math = { path = "../stellar_math", version = "0.1.0" }
-stellar_sound = { path = "../stellar_sound", version = "0.1.0" }
-stellar_window = { path = "../stellar_window", version = "0.1.0" }
+log.workspace = true
+glam.workspace = true

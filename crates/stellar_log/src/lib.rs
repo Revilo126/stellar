@@ -1,4 +1,10 @@
-use stellar_app::{app::App, plugins::Plugin};
+use stellar_app::prelude::*;
+
+pub mod prelude {
+    pub use crate::{LogLevel, LogPlugin};
+
+    pub use log::*;
+}
 
 pub enum LogLevel {
     Environment,

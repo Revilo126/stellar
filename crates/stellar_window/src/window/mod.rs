@@ -1,11 +1,13 @@
 use fent_ecs::prelude::*;
+use stellar_math::prelude::Colour;
 
 #[derive(Component, Clone)]
 pub struct Window {
-    pub(crate) title: String,
-    pub(crate) inner_size: WindowSize,
-    pub(crate) resizable: bool,
-    pub(crate) render: bool,
+    pub title: String,
+    pub inner_size: WindowSize,
+    pub resizable: bool,
+    pub render: bool,
+    pub clear_colour: Option<Colour>,
 }
 
 impl Default for Window {
@@ -15,6 +17,7 @@ impl Default for Window {
             inner_size: (1280, 720).into(),
             resizable: true,
             render: true,
+            clear_colour: None,
         }
     }
 }
@@ -30,6 +33,10 @@ impl Window {
 
     pub fn inner_size(&self) -> &WindowSize {
         &self.inner_size
+    }
+
+    pub fn clear_colour(&self) -> Option<Colour> {
+        self.clear_colour
     }
 }
 

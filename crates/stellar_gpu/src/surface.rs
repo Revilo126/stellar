@@ -32,7 +32,7 @@ impl WindowSurface {
             .formats
             .iter()
             .copied()
-            .find(|f| f.is_srgb())
+            .find(|f| is_srgb(*f))
             .or_else(|| caps.formats.first().copied())
         else {
             log::error!("Surface is not supported by the selected adapter");
@@ -136,6 +136,10 @@ impl WindowSurface {
 
         Some(FrameTarget { texture, view })
     }
+
+    pub fn is_srgb(&self) -> bool {
+        is_srgb(self.config.format)
+    }
 }
 
 pub(crate) fn create_surface<W: HasWindowHandle + HasDisplayHandle>(
@@ -189,4 +193,11 @@ pub(crate) fn on_resize(event: &WindowResized, mut surfaces: Query<&mut WindowSu
     };
 
     ws.pending_size = Some([event.width, event.height]);
+}
+
+pub(crate) fn is_srgb(format: wgpu::TextureFormat) -> bool {
+    matches!(
+        format,
+        wgpu::TextureFormat::Rgba8UnormSrgb | wgpu::TextureFormat::Bgra8UnormSrgb
+    )
 }

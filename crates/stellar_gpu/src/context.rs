@@ -12,7 +12,13 @@ use fent_ecs::{
 use crate::{
     command::{FrameQueue, QueuedCommand, RenderCommand, RenderCommands, WindowTarget},
     gpu::Gpu,
+    submissions::{Submissions, Submitted},
 };
+
+// Layer constants
+pub static LAYER_3D: u8 = 0;
+pub static LAYER_2D: u8 = 10;
+pub static LAYER_UI: u8 = 20;
 
 type GpuParam<'w> = Option<Res<'w, Gpu>>;
 type GpuState = <GpuParam<'static> as SystemParam>::State;
@@ -55,6 +61,20 @@ impl RenderContext<'_> {
             target: self.target,
             command: Box::new(command),
         });
+        self
+    }
+
+    pub fn submit<T: Send + Sync + 'static>(&mut self, item: T) -> &mut Self {
+        let (target, layer) = (self.target, self.layer);
+        self.commands
+            .pending
+            .push(Box::new(move |s: &mut Submissions| {
+                s.push(Submitted {
+                    target,
+                    layer,
+                    item,
+                });
+            }));
         self
     }
 }
@@ -102,6 +122,15 @@ impl SystemParam for RenderContext<'_> {
 
         if let Some(queue) = world.get_mut_resource::<FrameQueue>() {
             queue.commands.extend(drained);
+        }
+
+        let pending = mem::take(&mut state.1.pending);
+        if !pending.is_empty()
+            && let Some(submissions) = world.get_mut_resource::<Submissions>()
+        {
+            for push in pending {
+                push(submissions);
+            }
         }
     }
 }

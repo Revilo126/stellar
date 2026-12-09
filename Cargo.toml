@@ -2,9 +2,39 @@
 resolver = "3"
 members = ["crates/*"]
 
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
 [workspace.dependencies]
+
+# External
+
 fent_ecs = { path = "../fent_ecs" }
 
+bytemuck = { version = "1.25.2", features = ["derive"] }
 glam = "0.34.0"
-
 log = "0.4.34"
+# thiserror = "2.0.21"
+pollster = "1.0.3"
+
+glfw = "0.63.0"
+wgpu = "31.0.1"
+
+# rodio = "0.23.0"
+
+# Internal
+
+stellar_app = { path = "./crates/stellar_app", version = "0.1.0" }
+stellar_derive = { path = "./crates/stellar_derive", version = "0.1.0" }
+stellar_gpu = { path = "./crates/stellar_gpu", version = "0.1.0" }
+stellar_input = { path = "./crates/stellar_input", version = "0.1.0" }
+stellar_log = { path = "./crates/stellar_log", version = "0.1.0" }
+stellar_math = { path = "./crates/stellar_math", version = "0.1.0" }
+stellar_render_3d = { path = "./crates/stellar_render_3d", version = "0.1.0" }
+# stellar_sound = { path = "./crates/stellar_sound", version = "0.1.0" } # ?
+stellar_window = { path = "./crates/stellar_window", version = "0.1.0" }
+
+
+[profile.dev.package."*"]
+opt-level = 2

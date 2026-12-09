@@ -27,10 +27,22 @@ impl Default for App {
 }
 
 impl App {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
     pub fn insert_resource<R: ResourceTrait>(&mut self, resource: R) -> &mut Self {
         self.world.insert_resource(resource);
 
         self
+    }
+
+    pub fn get_resource<R: ResourceTrait>(&mut self) -> Option<&R> {
+        self.world.get_resource::<R>()
+    }
+
+    pub fn get_mut_resource<R: ResourceTrait>(&mut self) -> Option<&mut R> {
+        self.world.get_mut_resource::<R>()
     }
 
     pub fn add_schedule<L: ScheduleLabel>(&mut self) -> &mut Self {

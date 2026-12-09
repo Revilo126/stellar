@@ -7,6 +7,15 @@ pub mod lifecycle;
 pub mod plugins;
 pub mod schedule;
 
+pub mod prelude {
+    pub use crate::{
+        app::App,
+        base::{AppState, BasePlugin, Exit, First, Last, Startup, Update},
+        lifecycle::ScheduleLabel,
+        plugins::Plugin,
+    };
+}
+
 #[cfg(test)]
 mod test {
     use crate::{app::App, lifecycle::ScheduleLabel, plugins::Plugin};

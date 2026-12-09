@@ -1,6 +1,16 @@
 [package]
 name = "stellar_render_3d"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 
 [dependencies]
+fent_ecs.workspace = true
+
+stellar_math.workspace = true
+stellar_app.workspace = true
+stellar_window.workspace = true
+stellar_gpu.workspace = true
+
+log.workspace = true
+glam.workspace = true
+bytemuck.workspace = true

@@ -4,9 +4,13 @@ use fent_ecs::prelude::*;
 use stellar_window::{
     PrimaryWindow,
     glfw::{GlfwWindowId, framebuffer_size},
+    window::Window,
 };
 
-use crate::{command::FrameQueue, gpu::Gpu, pass::PassConfigs, surface::WindowSurface};
+use crate::{
+    colour::ColourExt, command::FrameQueue, gpu::Gpu, pass::PassConfigs, submissions::Submissions,
+    surface::WindowSurface,
+};
 
 pub struct FrameTarget {
     pub(crate) texture: wgpu::SurfaceTexture,
@@ -16,12 +20,17 @@ pub struct FrameTarget {
 pub(crate) fn frame_begin(
     gpu: Option<Res<Gpu>>,
     queue: Option<ResMut<FrameQueue>>,
+    submissions: Option<ResMut<Submissions>>,
     configs: Option<Res<PassConfigs>>,
     mut windows: Query<(&GlfwWindowId, &mut WindowSurface)>,
     _marker: NonSendMarker,
 ) {
     if let Some(mut queue) = queue {
         queue.commands.clear();
+    }
+
+    if let Some(mut submissions) = submissions {
+        submissions.clear();
     }
 
     let Some(gpu) = gpu else { return };
@@ -49,7 +58,7 @@ pub(crate) fn frame_finish(
     queue: Option<ResMut<FrameQueue>>,
     configs: Option<Res<PassConfigs>>,
     primary: Query<Entity, With<PrimaryWindow>>,
-    mut windows: Query<(Entity, &mut WindowSurface)>,
+    mut windows: Query<(Entity, &mut WindowSurface, &Window)>,
 ) {
     let commands = queue
         .map(|mut q| mem::take(&mut q.commands))
@@ -70,10 +79,13 @@ pub(crate) fn frame_finish(
     let mut buffers = Vec::new();
     let mut textures = Vec::new();
 
-    for (entity, ws) in windows.iter_mut() {
+    for (entity, ws, window) in windows.iter_mut() {
         let Some(frame) = ws.frame.take() else {
             continue;
         };
+
+        let window_clear = window.clear_colour().map(|c| c.to_wgpu(ws.is_srgb()));
+        let mut first_clear = true;
 
         let depth_view = ws.depth.as_ref().map(|d| &d.view);
 
@@ -84,6 +96,16 @@ pub(crate) fn frame_finish(
             });
 
         for config in configs.iter() {
+            let clear = config.clear_color.map(|layer_color| {
+                let color = if first_clear {
+                    window_clear.unwrap_or(layer_color)
+                } else {
+                    layer_color
+                };
+                first_clear = false;
+                color
+            });
+
             let depth_attachment = match (&config.depth, depth_view) {
                 (Some(d), Some(view)) => Some(wgpu::RenderPassDepthStencilAttachment {
                     view,
@@ -104,9 +126,7 @@ pub(crate) fn frame_finish(
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: config
-                            .clear_color
-                            .map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
+                        load: clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
