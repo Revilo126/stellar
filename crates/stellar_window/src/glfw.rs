@@ -4,11 +4,16 @@ use std::{
 };
 
 use fent_ecs::prelude::*;
+use glam::Vec2;
 use glfw::{Action, Glfw, GlfwReceiver, PWindow, WindowEvent};
+use image::RgbaImage;
 use log::{debug, error};
-use stellar_input::keyboard::{KeyCode, KeyEvent};
+use stellar_input::prelude::*;
 
-use crate::{NoRenderer, WindowCloseRequested, WindowResized, window::Window};
+use crate::{
+    NoRenderer, WindowCloseRequested, WindowResized,
+    window::{CursorMode, Window},
+};
 
 pub struct GlfwWindowEntry {
     window: PWindow,
@@ -115,7 +120,21 @@ fn sync_windows(
         window.set_framebuffer_size_polling(true);
         window.set_close_polling(true);
         window.set_key_polling(true);
+        window.set_scroll_polling(true);
+        window.set_mouse_button_polling(true);
+        window.set_cursor_pos_polling(true);
         window.set_resizable(config.resizable);
+
+        if config.icon.is_some() {
+            let icon = config
+                .icon
+                .clone()
+                .expect("icon_changed set when no icon is set");
+            window.set_icon(vec![
+                RgbaImage::from_raw(icon.width(), icon.height(), icon.to_bytes())
+                    .expect("failed to create icon"),
+            ]);
+        }
 
         let id = glfw.windows.next_id;
         glfw.windows.next_id += 1;
@@ -140,7 +159,13 @@ fn sync_windows(
     }
 }
 
-fn pump_events(glfw: &mut GlfwState, mut cmd: Commands, mut key_writer: MessageWriter<KeyEvent>) {
+fn pump_events(
+    glfw: &mut GlfwState,
+    mut cmd: Commands,
+    mut key_writer: MessageWriter<KeyEvent>,
+    mut mouse_writer: MessageWriter<MouseEvent>,
+    mut prev_mouse_pos: Local<HashMap<glfw::WindowId, (f64, f64)>>,
+) {
     glfw.glfw.poll_events();
 
     for (&id, entry) in &glfw.windows.windows {
@@ -162,47 +187,96 @@ fn pump_events(glfw: &mut GlfwState, mut cmd: Commands, mut key_writer: MessageW
                         height: height.max(0) as u32,
                     });
                 }
-                WindowEvent::Key(key, _scancode, action, _mods) => {
+                WindowEvent::Key(key, _scancode, action, mods) => {
+                    let window = glfw
+                        .windows
+                        .entity_id
+                        .get(&id)
+                        .expect("Failed to retrieve entity by the window's id")
+                        .to_owned();
                     let key_code = match_code(key);
+                    let modifier = match_mod(mods);
 
                     match action {
                         Action::Press => {
                             key_writer.write(KeyEvent::KeyDown {
-                                window: glfw
-                                    .windows
-                                    .entity_id
-                                    .get(&id)
-                                    .expect("Failed to retrieve entity by the window's id")
-                                    .to_owned(),
+                                window,
                                 key_code,
+                                modifier,
                                 repeat: false,
                             });
                         }
                         Action::Release => {
                             key_writer.write(KeyEvent::KeyUp {
-                                window: glfw
-                                    .windows
-                                    .entity_id
-                                    .get(&id)
-                                    .expect("Failed to retrieve entity by the window's id")
-                                    .to_owned(),
+                                window,
                                 key_code,
+                                modifier,
                                 repeat: false,
                             });
                         }
                         Action::Repeat => {
                             key_writer.write(KeyEvent::KeyDown {
-                                window: glfw
-                                    .windows
-                                    .entity_id
-                                    .get(&id)
-                                    .expect("Failed to retrieve entity by the window's id")
-                                    .to_owned(),
+                                window,
                                 key_code,
+                                modifier,
                                 repeat: true,
                             });
                         }
                     }
+                }
+                WindowEvent::MouseButton(button, action, _mods) => {
+                    let window = glfw
+                        .windows
+                        .entity_id
+                        .get(&id)
+                        .expect("Failed to retrieve entity by the window's id")
+                        .to_owned();
+                    let button = match_mouse_button(button);
+
+                    match action {
+                        Action::Press => {
+                            mouse_writer.write(MouseEvent::ButtonDown { window, button });
+                        }
+                        Action::Release => {
+                            mouse_writer.write(MouseEvent::ButtonUp { window, button });
+                        }
+                        Action::Repeat => {}
+                    }
+                }
+
+                WindowEvent::CursorPos(x, y) => {
+                    let window = *glfw
+                        .windows
+                        .entity_id
+                        .get(&id)
+                        .expect("Failed to retrieve entity by the window's id");
+
+                    if let Some(&(previous_x, previous_y)) = prev_mouse_pos.get(&id) {
+                        let delta = Vec2::new((x - previous_x) as f32, (y - previous_y) as f32);
+
+                        mouse_writer.write(MouseEvent::MouseMotion { window, delta });
+                    }
+
+                    prev_mouse_pos.insert(id, (x, y));
+
+                    mouse_writer.write(MouseEvent::CursorMoved {
+                        window,
+                        position: Vec2::new(x as f32, y as f32),
+                    });
+                }
+                WindowEvent::Scroll(x, y) => {
+                    let window = glfw
+                        .windows
+                        .entity_id
+                        .get(&id)
+                        .expect("Failed to retrieve entity by the window's id")
+                        .to_owned();
+
+                    mouse_writer.write(MouseEvent::Wheel {
+                        window,
+                        delta: Vec2::new(x as f32, y as f32),
+                        unit: WheelUnit::Lines,
+                    });
                 }
                 _ => {}
             }
@@ -331,25 +405,51 @@ fn match_code(key: glfw::Key) -> Option<KeyCode> {
     })
 }
 
+fn match_mod(key_mod: glfw::Modifiers) -> Option<Modifiers> {
+    Some(match key_mod {
+        glfw::Modifiers::Shift => Modifiers::Shift,
+        glfw::Modifiers::Control => Modifiers::Control,
+        glfw::Modifiers::Alt => Modifiers::Alt,
+        glfw::Modifiers::Super => Modifiers::Super,
+        glfw::Modifiers::CapsLock => Modifiers::CapsLock,
+        glfw::Modifiers::NumLock => Modifiers::NumLock,
+        _ => Modifiers::Unidentified,
+    })
+}
+
+fn match_mouse_button(button: glfw::MouseButton) -> MouseButton {
+    match button {
+        glfw::MouseButton::Button1 => MouseButton::Left,
+        glfw::MouseButton::Button2 => MouseButton::Right,
+        glfw::MouseButton::Button3 => MouseButton::Middle,
+        glfw::MouseButton::Button4 => MouseButton::Back,
+        glfw::MouseButton::Button5 => MouseButton::Forward,
+        other => MouseButton::Other(other as u16),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn glfw_frame_begin(
     cmd: Commands,
     cmd2: Commands,
     alive: Query<&GlfwWindowId>,
     new: Query<(Entity, &Window), Without<GlfwWindowId>>,
     key_writer: MessageWriter<KeyEvent>,
+    mouse_writer: MessageWriter<MouseEvent>,
+    prev_mouse_pos: Local<HashMap<glfw::WindowId, (f64, f64)>>,
     _marker: NonSendMarker,
 ) {
     with_glfw(|glfw| {
         sync_windows(glfw, cmd, alive, new);
-        pump_events(glfw, cmd2, key_writer);
-    })
+        pump_events(glfw, cmd2, key_writer, mouse_writer, prev_mouse_pos);
+    });
 }
 
 pub(crate) fn glfw_update_windows(
-    windows: Query<(&Window, &GlfwWindowId)>,
+    mut windows: Query<(&mut Window, &GlfwWindowId)>,
     _marker: NonSendMarker,
 ) {
-    for (window, window_id) in windows.iter() {
+    for (window, window_id) in windows.iter_mut() {
         with_glfw(|glfw| {
             let Some(glfw_window) = glfw.windows.windows.get_mut(&window_id.0) else {
                 return;
@@ -358,6 +458,30 @@ pub(crate) fn glfw_update_windows(
             if glfw_window.title != window.title {
                 glfw_window.window.set_title(window.title.as_str());
                 glfw_window.title.clone_from(&window.title);
+            }
+
+            let cursor_mode = match window.cursor_mode.unwrap_or_default() {
+                CursorMode::Normal => glfw::CursorMode::Normal,
+                CursorMode::Hidden => glfw::CursorMode::Hidden,
+                CursorMode::Captured => glfw::CursorMode::Captured,
+                CursorMode::Disabled => glfw::CursorMode::Disabled,
+            };
+
+            if glfw_window.window.get_cursor_mode() != cursor_mode {
+                glfw_window.window.set_cursor_mode(cursor_mode);
+            }
+
+            if window.icon_changed {
+                let icon = window
+                    .icon
+                    .clone()
+                    .expect("icon_changed set when no icon is set");
+                glfw_window.window.set_icon(vec![
+                    RgbaImage::from_raw(icon.width(), icon.height(), icon.to_bytes())
+                        .expect("failed to create icon"),
+                ]);
+
+                window.icon_changed = false;
             }
         })
     }

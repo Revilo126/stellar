@@ -1,3 +1,5 @@
+//! Logging abstraction for the Stellar engine.
+
 use stellar_app::prelude::*;
 
 pub mod prelude {
@@ -41,9 +43,9 @@ impl Plugin for LogPlugin {
             });
         }
 
-        builder.try_init().unwrap();
-
-        log::info!("Initialised logger!");
+        if builder.try_init().is_ok() {
+            log::info!("Initialised logger!");
+        }
     }
 }
 

@@ -116,20 +116,21 @@ impl SystemParam for RenderContext<'_> {
         <GpuParam<'static> as SystemParam>::apply(&mut state.0, world);
 
         let drained = mem::take(&mut state.1.commands);
-        if drained.is_empty() {
-            return;
-        }
-
-        if let Some(queue) = world.get_mut_resource::<FrameQueue>() {
+        if !drained.is_empty()
+            && let Some(queue) = world.get_mut_resource::<FrameQueue>()
+        {
             queue.commands.extend(drained);
         }
 
         let pending = mem::take(&mut state.1.pending);
-        if !pending.is_empty()
-            && let Some(submissions) = world.get_mut_resource::<Submissions>()
-        {
-            for push in pending {
-                push(submissions);
+        if !pending.is_empty() {
+            match world.get_mut_resource::<Submissions>() {
+                Some(submissions) => {
+                    for push in pending {
+                        push(submissions);
+                    }
+                }
+                None => log::error!("Submissions resource is missing, dropping draws"),
             }
         }
     }

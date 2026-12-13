@@ -19,6 +19,7 @@ impl Default for DirectionalLight {
     }
 }
 
+/// Light affectant throughout an entire world.
 #[derive(Resource, Clone, Copy)]
 pub struct AmbientLight(pub Colour);
 

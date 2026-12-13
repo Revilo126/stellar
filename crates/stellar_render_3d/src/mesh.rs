@@ -1,8 +1,9 @@
-use std::f32::consts::PI;
+use std::{f32::consts::PI, io::Cursor};
 
 use bytemuck::{Pod, Zeroable};
 use fent_ecs::prelude::*;
 use glam::Vec3;
+use stellar_assets::prelude::*;
 use stellar_gpu::prelude::*;
 
 #[repr(C)]
@@ -128,6 +129,92 @@ impl MeshData {
             indices: vec![0, 1, 2, 0, 2, 3],
         }
     }
+
+    pub fn from_obj(bytes: &[u8]) -> Result<Self, AssetError> {
+        let (models, _) = tobj::load_obj_buf(
+            &mut Cursor::new(bytes),
+            &tobj::LoadOptions {
+                triangulate: true,
+                single_index: true,
+                ..Default::default()
+            },
+            |_| Ok(Default::default()),
+        )?;
+
+        let mut vertices: Vec<MeshVertex> = Vec::new();
+        let mut indices: Vec<u32> = Vec::new();
+
+        for model in models {
+            let mesh = model.mesh;
+            let base = vertices.len() as u32;
+            let has_normals = !mesh.normals.is_empty();
+            let has_uvs = !mesh.texcoords.is_empty();
+
+            for i in 0..mesh.positions.len() / 3 {
+                vertices.push(MeshVertex {
+                    position: [
+                        mesh.positions[3 * i],
+                        mesh.positions[3 * i + 1],
+                        mesh.positions[3 * i + 2],
+                    ],
+                    normal: if has_normals {
+                        [
+                            mesh.normals[3 * i],
+                            mesh.normals[3 * i + 1],
+                            mesh.normals[3 * i + 2],
+                        ]
+                    } else {
+                        [0.0; 3]
+                    },
+                    uv: if has_uvs {
+                        [mesh.texcoords[2 * i], 1.0 - mesh.texcoords[2 * i + 1]]
+                    } else {
+                        [0.0; 2]
+                    },
+                });
+            }
+
+            indices.extend(mesh.indices.iter().map(|i| base + i));
+        }
+
+        if vertices.is_empty() {
+            return Err("OBJ contained no geometry".into());
+        }
+
+        let mut data = Self { vertices, indices };
+        data.fill_missing_normals();
+        Ok(data)
+    }
+
+    fn fill_missing_normals(&mut self) {
+        let mut accumulated = vec![Vec3::ZERO; self.vertices.len()];
+
+        for triangle in self.indices.as_chunks::<3>().0 {
+            let [a, b, c] = [
+                triangle[0] as usize,
+                triangle[1] as usize,
+                triangle[2] as usize,
+            ];
+
+            let pa = Vec3::from(self.vertices[a].position);
+            let pb = Vec3::from(self.vertices[b].position);
+            let pc = Vec3::from(self.vertices[c].position);
+
+            let face = (pb - pa).cross(pc - pa);
+
+            for index in [a, b, c] {
+                if self.vertices[index].normal == [0.0; 3] {
+                    accumulated[index] += face;
+                }
+            }
+        }
+
+        for (vertex, normal) in self.vertices.iter_mut().zip(accumulated) {
+            if vertex.normal == [0.0; 3] {
+                vertex.normal = normal.normalize_or_zero().to_array();
+            }
+        }
+    }
 }
 
 pub struct Mesh {
@@ -144,21 +231,26 @@ impl Mesh {
     }
 }
 
-#[derive(Component, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct MeshHandle(pub usize);
+impl Asset for Mesh {
+    type Source = MeshData;
+    type Param = Option<Res<'static, Gpu>>;
 
-#[derive(Resource, Default)]
-pub struct Meshes {
-    items: Vec<Mesh>,
-}
-
-impl Meshes {
-    pub fn add(&mut self, mesh: Mesh) -> MeshHandle {
-        self.items.push(mesh);
-        MeshHandle(self.items.len() - 1)
+    fn extensions() -> &'static [&'static str] {
+        &["obj"]
     }
 
-    pub fn get(&self, handle: MeshHandle) -> Option<&Mesh> {
-        self.items.get(handle.0)
+    fn decode(bytes: &[u8]) -> Result<MeshData, AssetError> {
+        MeshData::from_obj(bytes)
+    }
+
+    fn prepare(data: MeshData, gpu: &mut Option<Res<'_, Gpu>>) -> Prepare<Self> {
+        let Some(gpu) = gpu.as_deref() else {
+            return Prepare::Retry(data);
+        };
+
+        Prepare::Ready(Mesh::upload(gpu, &data))
     }
 }
+
+#[derive(Component, Clone)]
+pub struct Mesh3d(pub AssetHandler<Mesh>);

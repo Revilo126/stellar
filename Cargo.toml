@@ -5,6 +5,9 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+authors = ["Revilo126"]
+repository = "https://github.com/Revilo126/stellar"
 
 [workspace.dependencies]
 
@@ -21,13 +24,19 @@ pollster = "1.0.3"
 glfw = "0.63.0"
 wgpu = "31.0.1"
 
+tobj = "4.0.5"
+
+image = { version = "0.25.10", features = ["png", "jpeg", "ico"] }
+
 # rodio = "0.23.0"
 
 # Internal
 
 stellar_app = { path = "./crates/stellar_app", version = "0.1.0" }
+stellar_assets = { path = "./crates/stellar_assets", version = "0.1.0" }
 stellar_derive = { path = "./crates/stellar_derive", version = "0.1.0" }
 stellar_gpu = { path = "./crates/stellar_gpu", version = "0.1.0" }
+stellar_image = { path = "./crates/stellar_image", version = "0.1.0" }
 stellar_input = { path = "./crates/stellar_input", version = "0.1.0" }
 stellar_log = { path = "./crates/stellar_log", version = "0.1.0" }
 stellar_math = { path = "./crates/stellar_math", version = "0.1.0" }

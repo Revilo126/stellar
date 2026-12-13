@@ -2,6 +2,7 @@ use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use bytemuck::{Pod, Zeroable};
 use fent_ecs::prelude::*;
+use stellar_assets::prelude::*;
 use stellar_gpu::prelude::*;
 use stellar_math::prelude::*;
 use stellar_window::PrimaryWindow;
@@ -10,7 +11,7 @@ use crate::{
     camera::{Camera3d, CameraGpu},
     ext::MeshDraw,
     material::{MaterialHandle, Materials},
-    mesh::{MeshHandle, Meshes},
+    mesh::{Mesh, Mesh3d},
 };
 
 #[derive(Resource)]
@@ -53,7 +54,7 @@ pub(crate) fn init_render3d(
         return;
     };
 
-    let shader = gpu.create_shader("mesh3d", include_str!("shader.wgsl"));
+    let shader = gpu.create_shader("mesh3d", include_str!("../assets/shaders/mesh3d.wgsl"));
 
     let camera_layout = layouts.get(
         &gpu,
@@ -164,9 +165,9 @@ pub(crate) fn draw_meshes(
     state: Option<ResMut<Render3dState>>,
     materials: Option<Res<Materials>>,
     cache: Option<ResMut<PipelineCache>>,
-    meshes: Res<Meshes>,
+    meshes: Res<Assets<Mesh>>,
     mut submissions: ResMut<Submissions>,
-    objects: Query<(&Transform, &MeshHandle, &MaterialHandle)>,
+    objects: Query<(&Transform, &Mesh3d, &MaterialHandle)>,
     cameras: Query<(&Camera3d, &CameraGpu)>,
     primary: Query<&WindowSurface, With<PrimaryWindow>>,
     mut windows: Query<&WindowSurface>,
@@ -182,16 +183,17 @@ pub(crate) fn draw_meshes(
     let (Some(gpu), Some(mut state), Some(materials), Some(mut cache)) =
         (gpu, state, materials, cache)
     else {
-        log::warn!("draw_meshes: resources missing");
+        log::warn!("Gpu resources are missing or not initialised yet");
         return;
     };
 
     let drawn = submissions.drain::<MeshDraw>();
 
-    let mut buckets: HashMap<(usize, usize), Vec<InstanceRaw>> = HashMap::new();
+    let mut buckets: HashMap<(AssetId<Mesh>, usize), Vec<InstanceRaw>> = HashMap::new();
+
     for (transform, mesh, material) in objects.iter() {
         buckets
-            .entry((mesh.0, material.0))
+            .entry((mesh.0.id(), material.0))
             .or_default()
             .push(InstanceRaw {
                 model: transform.matrix().to_cols_array_2d(),
@@ -200,7 +202,7 @@ pub(crate) fn draw_meshes(
 
     for d in drawn {
         buckets
-            .entry((d.item.mesh.0, d.item.material.0))
+            .entry((d.item.mesh.id(), d.item.material.0))
             .or_default()
             .push(InstanceRaw {
                 model: d.item.transform.matrix().to_cols_array_2d(),
@@ -208,22 +210,19 @@ pub(crate) fn draw_meshes(
     }
 
     if buckets.is_empty() {
-        log::warn!("draw_meshes: no objects matched the query");
-
         return;
     }
 
-    let mut keys: Vec<(usize, usize)> = buckets.keys().copied().collect();
+    let mut keys: Vec<(AssetId<Mesh>, usize)> = buckets.keys().copied().collect();
     keys.sort_unstable();
 
     let mut all: Vec<InstanceRaw> = Vec::new();
     let mut groups: Vec<DrawGroup> = Vec::new();
 
     for key in keys {
-        let (Some(mesh), Some(material)) = (
-            meshes.get(MeshHandle(key.0)),
-            materials.get(MaterialHandle(key.1)),
-        ) else {
+        let (Some(mesh), Some(material)) =
+            (meshes.get(key.0), materials.get(MaterialHandle(key.1)))
+        else {
             continue;
         };
 
@@ -241,7 +240,6 @@ pub(crate) fn draw_meshes(
     }
 
     if groups.is_empty() {
-        log::warn!("draw_meshes: no valid mesh/material groups");
         return;
     }
 

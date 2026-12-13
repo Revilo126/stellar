@@ -12,6 +12,7 @@ pub struct Camera3d {
     pub fov_y: f32,
     pub near: f32,
     pub target: WindowTarget,
+    pub offset: Vec3,
 }
 
 impl Default for Camera3d {
@@ -20,6 +21,7 @@ impl Default for Camera3d {
             fov_y: 60f32.to_radians(),
             near: 0.1,
             target: WindowTarget::Primary,
+            offset: Vec3::ZERO,
         }
     }
 }
@@ -98,8 +100,8 @@ pub(crate) fn update_cameras(
             continue;
         }
 
-        let view =
-            Mat4::from_rotation_translation(transform.rotation, transform.position).inverse();
+        let position = transform.position + transform.rotation * camera.offset;
+        let view = Mat4::from_rotation_translation(transform.rotation, position).inverse();
         let proj = perspective_reverse_z_infinite(camera.fov_y, w as f32 / h as f32, camera.near);
         let p = transform.position;
 

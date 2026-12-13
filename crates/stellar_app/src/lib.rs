@@ -10,7 +10,7 @@ pub mod schedule;
 pub mod prelude {
     pub use crate::{
         app::App,
-        base::{AppState, BasePlugin, Exit, First, Last, Startup, Update},
+        base::{AppState, BasePlugin, Exit, First, Last, Startup, Time, Update},
         lifecycle::ScheduleLabel,
         plugins::Plugin,
     };

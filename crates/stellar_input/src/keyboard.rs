@@ -9,11 +9,13 @@ pub enum KeyEvent {
     KeyDown {
         window: Entity,
         key_code: Option<KeyCode>,
+        modifier: Option<Modifiers>,
         repeat: bool,
     },
     KeyUp {
         window: Entity,
         key_code: Option<KeyCode>,
+        modifier: Option<Modifiers>,
         repeat: bool,
     },
 }
@@ -167,6 +169,30 @@ impl fmt::Display for KeyCode {
 }
 
 impl KeyCode {
+    pub fn name(&self) -> String {
+        format!("{self:?}")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Modifiers {
+    Shift,
+    Control,
+    Alt,
+    Super,
+    CapsLock,
+    NumLock,
+
+    Unidentified,
+}
+
+impl fmt::Display for Modifiers {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl Modifiers {
     pub fn name(&self) -> String {
         format!("{self:?}")
     }

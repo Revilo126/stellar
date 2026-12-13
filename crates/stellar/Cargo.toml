@@ -1,14 +1,16 @@
 [package]
 name = "stellar"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 
 [dependencies]
 fent_ecs.workspace = true
 
 stellar_app.workspace = true
+stellar_assets.workspace = true
 stellar_derive.workspace = true
 stellar_gpu.workspace = true
+stellar_image.workspace = true
 stellar_input.workspace = true
 stellar_log.workspace = true
 stellar_math.workspace = true
@@ -17,3 +19,7 @@ stellar_window.workspace = true
 
 log.workspace = true
 glam.workspace = true
+
+[[example]]
+name = "default_window"
+path = "examples/default_window.rs"

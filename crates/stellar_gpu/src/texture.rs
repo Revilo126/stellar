@@ -1,5 +1,10 @@
 use std::error::Error;
 
+use fent_ecs::prelude::*;
+
+use stellar_assets::prelude::*;
+use stellar_image::Image;
+
 use crate::gpu::Gpu;
 
 #[derive(Clone)]
@@ -9,6 +14,35 @@ pub struct Texture {
     pub sampler: wgpu::Sampler,
     pub size: [u32; 2],
     pub format: wgpu::TextureFormat,
+}
+
+impl Asset for Texture {
+    type Source = Image;
+    type Param = Option<Res<'static, Gpu>>;
+
+    fn extensions() -> &'static [&'static str] {
+        &["png", "jpg", "jpeg"]
+    }
+
+    fn decode(bytes: &[u8]) -> Result<Image, AssetError> {
+        Image::from_bytes(bytes)
+    }
+
+    fn prepare(image: Image, gpu: &mut Option<Res<'_, Gpu>>) -> Prepare<Self> {
+        let Some(gpu) = gpu.as_deref() else {
+            return Prepare::Retry(image);
+        };
+        match gpu.upload_texture(
+            &TextureDesc {
+                size: image.size(),
+                ..Default::default()
+            },
+            &image.to_bytes(),
+        ) {
+            Ok(texture) => Prepare::Ready(texture),
+            Err(e) => Prepare::Failed(e),
+        }
+    }
 }
 
 pub struct TextureDesc<'a> {
@@ -73,7 +107,7 @@ impl Gpu {
         &self,
         desc: &TextureDesc,
         rgba: &[u8],
-    ) -> Result<Texture, Box<dyn Error>> {
+    ) -> Result<Texture, Box<dyn Error + Send + Sync>> {
         let [width, height] = desc.size;
 
         if rgba.len() != (width * height * 4) as usize {

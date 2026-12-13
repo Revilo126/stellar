@@ -84,7 +84,7 @@ pub(crate) fn frame_finish(
             continue;
         };
 
-        let window_clear = window.clear_colour().map(|c| c.to_wgpu(ws.is_srgb()));
+        let window_clear = window.clear_colour.map(|c| c.to_wgpu(ws.is_srgb()));
         let mut first_clear = true;
 
         let depth_view = ws.depth.as_ref().map(|d| &d.view);

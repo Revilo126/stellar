@@ -1,3 +1,5 @@
+//! A stellar module designed to allow rendering using [`wgpu`] as the backend.
+
 mod bind_group;
 mod buffer;
 mod colour;
@@ -19,14 +21,14 @@ pub mod prelude {
     pub use wgpu;
 
     pub use crate::{
-        GpuPlugin, Render, RenderBegin, RenderEnd,
+        GpuPlugin, Render, RenderBegin, RenderEnd, RenderPrepare,
         bind_group::{BindGroupLayouts, sampler_entry, texture_entry, uniform_entry},
         buffer::{IndexBuffer, UniformBuffer, VertexBuffer},
         colour::ColourExt,
         command::{RenderCommand, RenderCommands, WindowTarget},
         context::{LAYER_2D, LAYER_3D, LAYER_UI, RenderContext},
         depth::DepthTarget,
-        gpu::Gpu,
+        gpu::{Gpu, GpuConfig},
         pass::{DepthConfig, PassConfig, PassConfigs},
         pipeline::{PipelineCache, PipelineDesc, VertexLayout},
         shader::Shader,
@@ -47,7 +49,7 @@ use stellar_app::prelude::*;
 use stellar_derive::ScheduleLabel;
 use surface::{init_surfaces, on_resize};
 
-use crate::submissions::Submissions;
+use crate::{gpu::GpuConfig, submissions::Submissions, surface::apply_vsync};
 
 #[derive(ScheduleLabel)]
 #[schedule(priority = 3000)]
@@ -58,9 +60,14 @@ pub struct RenderBegin;
 pub struct Render;
 
 #[derive(ScheduleLabel)]
+#[schedule(priority = 1500)]
+pub struct RenderPrepare;
+
+#[derive(ScheduleLabel)]
 #[schedule(priority = 1000)]
 pub struct RenderEnd;
 
+#[derive(Default)]
 pub struct GpuPlugin;
 
 impl Plugin for GpuPlugin {
@@ -70,9 +77,11 @@ impl Plugin for GpuPlugin {
             .insert_resource(PipelineCache::default())
             .insert_resource(BindGroupLayouts::default())
             .insert_resource(Submissions::default())
+            .insert_resource(GpuConfig { vsync: true })
             .add_system(Startup, setup_resize_event)
             .add_system(First, init_gpu)
             .add_system(First, init_surfaces)
+            .add_system(Last, apply_vsync)
             .add_system(RenderBegin, frame_begin)
             .add_system(RenderEnd, frame_finish);
     }

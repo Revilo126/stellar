@@ -71,7 +71,7 @@ impl App {
         self
     }
 
-    pub fn add_plugin<P: Plugin>(&mut self, plugin: P) -> &mut Self {
+    pub fn add_plugin(&mut self, plugin: impl Plugin) -> &mut Self {
         plugin.build(self);
         self
     }

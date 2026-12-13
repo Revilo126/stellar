@@ -15,7 +15,7 @@ pub mod window;
 pub mod prelude {
     pub use crate::{
         NoRenderer, PrimaryWindow, WindowCloseRequested, WindowPlugin, WindowResized,
-        window::{Window, WindowSize},
+        window::{CursorMode, Window, WindowSize},
     };
 }
 

@@ -7,7 +7,11 @@ use stellar_window::{
 };
 use wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
 
-use crate::{depth::DepthTarget, frame::FrameTarget, gpu::Gpu};
+use crate::{
+    depth::DepthTarget,
+    frame::FrameTarget,
+    gpu::{Gpu, GpuConfig},
+};
 
 #[derive(Component)]
 pub struct WindowSurface {
@@ -188,11 +192,31 @@ pub(crate) fn on_resize(event: &WindowResized, mut surfaces: Query<&mut WindowSu
         return;
     }
 
-    let Some(ws) = surfaces.get(event.entity) else {
+    let Some(ws) = surfaces.get_mut(event.entity) else {
         return;
     };
 
     ws.pending_size = Some([event.width, event.height]);
+}
+
+// TODO: Fix this thingy since it doesnt set the fucking thing
+pub(crate) fn apply_vsync(gpu_config: Res<GpuConfig>, mut surfaces: Query<&mut WindowSurface>) {
+    if !gpu_config.is_changed() || gpu_config.is_added() {
+        return;
+    }
+
+    let present_mode = if gpu_config.vsync {
+        wgpu::PresentMode::Fifo
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    };
+
+    for surface in surfaces.iter_mut() {
+        if surface.config.present_mode != present_mode {
+            surface.config.present_mode = present_mode;
+            surface.needs_reconfigure = true;
+        }
+    }
 }
 
 pub(crate) fn is_srgb(format: wgpu::TextureFormat) -> bool {
