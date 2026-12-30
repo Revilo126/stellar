@@ -5,9 +5,11 @@ mod transform;
 pub mod prelude {
     pub use crate::{
         colour::Colour,
-        projection::{look_at_rh, perspective_reverse_z_infinite},
+        projection::{
+            directional_shadow_matrix, look_at_rh, orthographic_rh, perspective_reverse_z_infinite,
+        },
         transform::Transform,
     };
 
-    pub use glam::*;
+    pub use glam::prelude::*;
 }

@@ -37,7 +37,7 @@ impl Asset for Texture {
                 size: image.size(),
                 ..Default::default()
             },
-            &image.to_bytes(),
+            &image.pixels(),
         ) {
             Ok(texture) => Prepare::Ready(texture),
             Err(e) => Prepare::Failed(e),

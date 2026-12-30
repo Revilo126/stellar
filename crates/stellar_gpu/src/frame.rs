@@ -2,9 +2,9 @@ use std::mem;
 
 use fent_ecs::prelude::*;
 use stellar_window::{
-    PrimaryWindow,
-    glfw::{GlfwWindowId, framebuffer_size},
+    glfw::{framebuffer_size, GlfwWindowId},
     window::Window,
+    PrimaryWindow,
 };
 
 use crate::{
@@ -27,6 +27,7 @@ pub(crate) fn frame_begin(
 ) {
     if let Some(mut queue) = queue {
         queue.commands.clear();
+        queue.encoders.clear();
     }
 
     if let Some(mut submissions) = submissions {
@@ -55,28 +56,18 @@ pub(crate) fn frame_begin(
 
 pub(crate) fn frame_finish(
     gpu: Option<Res<Gpu>>,
-    queue: Option<ResMut<FrameQueue>>,
-    configs: Option<Res<PassConfigs>>,
+    mut queue: ResMut<FrameQueue>,
+    configs: Res<PassConfigs>,
     primary: Query<Entity, With<PrimaryWindow>>,
     mut windows: Query<(Entity, &mut WindowSurface, &Window)>,
 ) {
-    let commands = queue
-        .map(|mut q| mem::take(&mut q.commands))
-        .unwrap_or_default();
+    let commands = mem::take(&mut queue.commands);
+    let encoders = mem::take(&mut queue.encoders);
 
     let Some(gpu) = gpu else { return };
     let primary = primary.iter().next();
 
-    let default_configs;
-    let configs: &PassConfigs = match &configs {
-        Some(c) => c,
-        None => {
-            default_configs = PassConfigs::default();
-            &default_configs
-        }
-    };
-
-    let mut buffers = Vec::new();
+    let mut window_buffers = Vec::new();
     let mut textures = Vec::new();
 
     for (entity, ws, window) in windows.iter_mut() {
@@ -86,26 +77,15 @@ pub(crate) fn frame_finish(
 
         let window_clear = window.clear_colour.map(|c| c.to_wgpu(ws.is_srgb()));
         let mut first_clear = true;
-
         let depth_view = ws.depth.as_ref().map(|d| &d.view);
 
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
+                label: Some("window frame"),
             });
 
         for config in configs.iter() {
-            let clear = config.clear_color.map(|layer_color| {
-                let color = if first_clear {
-                    window_clear.unwrap_or(layer_color)
-                } else {
-                    layer_color
-                };
-                first_clear = false;
-                color
-            });
-
             let depth_attachment = match (&config.depth, depth_view) {
                 (Some(d), Some(view)) => Some(wgpu::RenderPassDepthStencilAttachment {
                     view,
@@ -119,20 +99,32 @@ pub(crate) fn frame_finish(
                 (None, _) => None,
             };
 
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &frame.view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: depth_attachment,
-                ..Default::default()
+            let clear = config.clear_color.map(|layer_color| {
+                let color = if first_clear {
+                    window_clear.unwrap_or(layer_color)
+                } else {
+                    layer_color
+                };
+                first_clear = false;
+                color
             });
+
+            let mut pass = encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("layer pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &frame.view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: depth_attachment,
+                    ..Default::default()
+                })
+                .forget_lifetime();
 
             for queued in &commands {
                 if queued.layer == config.layer && queued.target.matches(entity, primary) {
@@ -141,14 +133,31 @@ pub(crate) fn frame_finish(
             }
         }
 
-        buffers.push(encoder.finish());
+        window_buffers.push(encoder.finish());
         textures.push(frame.texture);
     }
 
-    if buffers.is_empty() {
+    if window_buffers.is_empty() {
         return;
     }
 
+    let mut buffers = Vec::with_capacity(window_buffers.len() + 1);
+
+    if !encoders.is_empty() {
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("pre-passes"),
+            });
+
+        for command in &encoders {
+            command.run(&mut encoder);
+        }
+
+        buffers.push(encoder.finish());
+    }
+
+    buffers.extend(window_buffers);
     gpu.queue.submit(buffers);
 
     for texture in textures {

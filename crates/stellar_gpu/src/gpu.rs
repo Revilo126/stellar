@@ -7,10 +7,7 @@ use stellar_window::{
 };
 use wgpu::rwh::{DisplayHandle, HandleError, HasDisplayHandle, RawDisplayHandle};
 
-use crate::{
-    shader::Shader,
-    surface::{WindowSurface, create_surface},
-};
+use crate::surface::{WindowSurface, create_surface};
 
 #[derive(Debug)]
 struct OwnedDisplay(RawDisplayHandle);
@@ -42,17 +39,6 @@ impl Gpu {
             device,
             queue,
         })
-    }
-
-    pub fn create_shader(&self, name: &str, wgsl: &str) -> Shader {
-        let module = self
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(name),
-                source: wgpu::ShaderSource::Wgsl(wgsl.into()),
-            });
-
-        Shader::new(module)
     }
 
     pub fn create_buffer(

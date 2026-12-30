@@ -22,7 +22,10 @@ pub mod prelude {
 
     pub use crate::{
         GpuPlugin, Render, RenderBegin, RenderEnd, RenderPrepare,
-        bind_group::{BindGroupLayouts, sampler_entry, texture_entry, uniform_entry},
+        bind_group::{
+            BindGroupLayouts, comparison_sampler_entry, cube_texture_entry, depth_texture_entry,
+            sampler_entry, texture_entry, uniform_entry,
+        },
         buffer::{IndexBuffer, UniformBuffer, VertexBuffer},
         colour::ColourExt,
         command::{RenderCommand, RenderCommands, WindowTarget},
@@ -31,7 +34,7 @@ pub mod prelude {
         gpu::{Gpu, GpuConfig},
         pass::{DepthConfig, PassConfig, PassConfigs},
         pipeline::{PipelineCache, PipelineDesc, VertexLayout},
-        shader::Shader,
+        shader::{Shader, ShaderSource},
         submissions::{Submissions, Submitted},
         surface::WindowSurface,
         texture::{Texture, TextureDesc},
@@ -46,10 +49,14 @@ use gpu::init_gpu;
 use pass::PassConfigs;
 use pipeline::PipelineCache;
 use stellar_app::prelude::*;
+use stellar_assets::AppAssetsExt;
 use stellar_derive::ScheduleLabel;
 use surface::{init_surfaces, on_resize};
 
-use crate::{gpu::GpuConfig, submissions::Submissions, surface::apply_vsync};
+use crate::{
+    gpu::GpuConfig, shader::Shader, submissions::Submissions, surface::apply_vsync,
+    texture::Texture,
+};
 
 #[derive(ScheduleLabel)]
 #[schedule(priority = 3000)]
@@ -72,7 +79,9 @@ pub struct GpuPlugin;
 
 impl Plugin for GpuPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(FrameQueue::default())
+        app.add_asset::<Shader>()
+            .add_asset::<Texture>()
+            .insert_resource(FrameQueue::default())
             .insert_resource(PassConfigs::default())
             .insert_resource(PipelineCache::default())
             .insert_resource(BindGroupLayouts::default())

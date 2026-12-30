@@ -3,7 +3,7 @@
 pub(crate) mod default;
 
 pub mod prelude {
-    pub use crate::default::DefaultPlugins; // DOESNT WORK YET
+    pub use crate::default::DefaultPlugins;
 
     pub use stellar_app::prelude::*;
     pub use stellar_assets::prelude::*;
@@ -13,6 +13,7 @@ pub mod prelude {
     pub use stellar_input::prelude::*;
     pub use stellar_log::prelude::*;
     pub use stellar_math::prelude::*;
+    pub use stellar_physics::prelude::*;
     pub use stellar_render_3d::prelude::*;
     pub use stellar_window::prelude::*;
 
@@ -21,239 +22,289 @@ pub mod prelude {
 
 #[cfg(test)]
 mod test {
-    use std::{collections::HashSet, time::Instant};
+    use std::collections::HashSet;
 
     use crate::prelude::*;
 
+    fn debug_cubemap() -> CubemapFaces {
+        const COLOURS: [[u8; 3]; 6] = [
+            [255, 0, 0],
+            [110, 0, 0],
+            [0, 255, 0],
+            [0, 110, 0],
+            [0, 0, 255],
+            [0, 0, 110],
+        ];
+
+        CubemapFaces(COLOURS.map(|[r, g, b]| {
+            let pixels = [r, g, b, 255].repeat(64 * 64);
+            Image::from_raw([64, 64], pixels)
+        }))
+    }
+
+    fn update_title(mut window: Query<&mut Window, With<PrimaryWindow>>, time: Res<Time>) {
+        window.iter_mut().for_each(|win| {
+            win.set_title(format!(
+                "Steller Window (FPS: {})",
+                time.fps().round() as u32
+            ));
+        });
+    }
+
     #[test]
-    fn draw_mesh_test() {
-        #[derive(Resource)]
-        struct Scene {
-            cube: AssetHandler<Mesh>,
-            material: MaterialHandle,
-            start: Instant,
+    fn walker_test() {
+        const WALK_SPEED: f32 = 5.0;
+        const SPRINT: f32 = 1.8;
+        const JUMP_SPEED: f32 = 5.5;
+        const GROUND_ACCEL: f32 = 60.0;
+        const AIR_ACCEL: f32 = 12.0;
+        const SENSITIVITY: f32 = 0.002;
+        const MAX_PITCH: f32 = 89.0 * std::f32::consts::PI / 180.0;
+        const EYE_HEIGHT: f32 = 0.7;
+
+        #[derive(Component)]
+        struct Player {
+            yaw: f32,
+            pitch: f32,
         }
 
         #[derive(Component)]
-        struct FlyCamera {
-            speed: f32,
-            sensitivity: f32,
-            yaw: f32,
-            pitch: f32,
-            keys: HashSet<KeyCode>,
-            last_update: Option<Instant>,
-        }
+        struct PlayerCamera;
 
-        fn checkerboard() -> Vec<u8> {
-            let mut pixels = Vec::with_capacity(8 * 8 * 4);
+        fn spawn_scene(
+            mut cmd: Commands,
+            mut cubemaps: ResMut<Assets<Cubemap>>,
+            mut meshes: ResMut<Assets<Mesh>>,
+            mut materials: ResMut<Assets<Material>>,
+        ) {
+            let cube = meshes.add_source(MeshData::cube());
+            let plane = meshes.add_source(MeshData::plane(60.0));
 
-            for y in 0..8 {
-                for x in 0..8 {
-                    let value = if (x + y) % 2 == 0 { 255 } else { 90 };
-                    pixels.extend_from_slice(&[value, value, value, 255]);
-                }
-            }
+            let grey = materials.add_source(MaterialSource {
+                base_color: Colour::hex(0x8a8f98),
+                texture: None,
+                roughness: 0.9,
+                reflectivity: 0.0,
+            });
+            let orange = materials.add_source(MaterialSource {
+                base_color: Colour::hex(0xe8742a),
+                texture: None,
+                roughness: 0.5,
+                reflectivity: 0.2,
+            });
 
-            pixels
-        }
-
-        fn spawn_scene(mut cmd: Commands) {
             cmd.spawn((
-                Camera3d {
-                    target: WindowTarget::All,
-                    ..Default::default()
-                },
-                FlyCamera {
-                    speed: 4.0,
-                    sensitivity: 0.002,
+                Player {
                     yaw: 0.0,
-                    pitch: -0.36,
-                    keys: HashSet::new(),
-                    last_update: None,
+                    pitch: 0.0,
                 },
-                Transform::from_position(Vec3::new(0.0, 0.0, 4.0)),
+                Transform::from_position(Vec3::new(0.0, 2.0, 6.0)),
+                RigidBody::dynamic().with_mass(70.0).with_locked_rotation(),
+                Collider::new(Shape3d::capsule(0.55, 0.35)).with_material(PhysicsMaterial {
+                    friction: 0.0,
+                    restitution: 0.0,
+                }),
+            ));
+
+            cmd.spawn((
+                PlayerCamera,
+                Camera3d::default(),
+                Skybox {
+                    cubemap: cubemaps.add_source(debug_cubemap()),
+                    is_active: true,
+                },
+                Transform::from_position(Vec3::new(0.0, 2.7, 6.0)),
             ));
 
             cmd.spawn((
                 DirectionalLight::default(),
                 Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, 0.5, 0.0)),
             ));
+
+            cmd.spawn((
+                Mesh3d(plane),
+                MeshMaterial3d(grey.clone()),
+                Transform::from_position(Vec3::ZERO),
+                RigidBody::fixed(),
+                Collider::new(Shape3d::cuboid(60.0, 1.0, 60.0))
+                    .with_offset(Isometry::from_position(Vec3::new(0.0, -0.5, 0.0)))
+                    .with_material(PhysicsMaterial {
+                        friction: 0.8,
+                        restitution: 0.0,
+                    }),
+            ));
+
+            cmd.spawn((
+                Mesh3d(cube.clone()),
+                MeshMaterial3d(grey),
+                Transform {
+                    position: Vec3::new(0.0, 0.5, -4.0),
+                    scale: Vec3::new(4.0, 1.0, 4.0),
+                    ..Default::default()
+                },
+                RigidBody::fixed(),
+                Collider::new(Shape3d::cuboid(4.0, 1.0, 4.0)),
+            ));
+
+            for i in 0..5 {
+                cmd.spawn((
+                    Mesh3d(cube.clone()),
+                    MeshMaterial3d(orange.clone()),
+                    Transform::from_position(Vec3::new(
+                        -3.0 + i as f32 * 1.5,
+                        0.5 + i as f32 * 1.2,
+                        2.0,
+                    )),
+                    RigidBody::dynamic(),
+                    Collider::new(Shape3d::cuboid(1.0, 1.0, 1.0)).with_material(PhysicsMaterial {
+                        friction: 0.6,
+                        restitution: 0.1,
+                    }),
+                ));
+            }
         }
 
-        fn fly_camera(
+        fn player_controller(
+            time: Res<Time>,
             mut key_events: MessageReader<KeyEvent>,
             mut mouse_events: MessageReader<MouseEvent>,
-            mut key_changes: Local<Vec<(KeyCode, bool)>>,
-            mut cameras: Query<(&mut FlyCamera, &mut Transform)>,
+            mut held: Local<HashSet<KeyCode>>,
+            mut captured: Local<bool>,
+            mut windows: Query<&mut Window, With<PrimaryWindow>>,
+            mut players: Query<(&mut Player, &mut RigidBody, &mut Transform)>,
         ) {
-            key_changes.clear();
-            let mut look_delta = Vec2::ZERO;
+            let Some(window) = windows.iter_mut().next() else {
+                return;
+            };
+
+            let mut jump = false;
 
             for event in key_events.read() {
                 match event {
                     KeyEvent::KeyDown {
-                        key_code: Some(k), ..
-                    } => key_changes.push((*k, true)),
+                        key_code: Some(KeyCode::Escape),
+                        ..
+                    } => {
+                        *captured = false;
+                        window.set_cursor_mode(CursorMode::Normal);
+                    }
+                    KeyEvent::KeyDown {
+                        key_code: Some(KeyCode::Space),
+                        repeat: false,
+                        ..
+                    } => {
+                        jump = true;
+                    }
+                    KeyEvent::KeyDown {
+                        key_code: Some(key),
+                        ..
+                    } => {
+                        held.insert(*key);
+                    }
                     KeyEvent::KeyUp {
-                        key_code: Some(k), ..
-                    } => key_changes.push((*k, false)),
+                        key_code: Some(key),
+                        ..
+                    } => {
+                        held.remove(key);
+                    }
                     _ => {}
                 }
             }
 
+            let mut look = Vec2::ZERO;
+
             for event in mouse_events.read() {
-                if let MouseEvent::MouseMotion { delta, .. } = event {
-                    look_delta += *delta
+                match event {
+                    MouseEvent::ButtonDown {
+                        button: MouseButton::Left,
+                        ..
+                    } => {
+                        *captured = true;
+                        window.set_cursor_mode(CursorMode::Disabled);
+                    }
+                    MouseEvent::MouseMotion { delta, .. } if *captured => look += *delta,
+                    _ => {}
                 }
             }
 
-            let now = Instant::now();
-            let max_pitch = 89f32.to_radians();
+            let axis = |plus: KeyCode, minus: KeyCode| {
+                held.contains(&plus) as i32 as f32 - held.contains(&minus) as i32 as f32
+            };
+            let input = Vec2::new(
+                axis(KeyCode::KeyD, KeyCode::KeyA),
+                axis(KeyCode::KeyW, KeyCode::KeyS),
+            );
+            let sprint = if held.contains(&KeyCode::ShiftLeft) {
+                SPRINT
+            } else {
+                1.0
+            };
+            let dt = time.delta_secs();
 
-            for (fly, transform) in cameras.iter_mut() {
-                for &(key, down) in key_changes.iter() {
-                    if down {
-                        fly.keys.insert(key);
-                    } else {
-                        fly.keys.remove(&key);
-                    }
-                }
+            for (player, body, transform) in players.iter_mut() {
+                player.yaw -= look.x * SENSITIVITY;
+                player.pitch = (player.pitch - look.y * SENSITIVITY).clamp(-MAX_PITCH, MAX_PITCH);
 
-                let dt = fly
-                    .last_update
-                    .map_or(0.0, |t| (now - t).as_secs_f32().min(0.1));
-                fly.last_update = Some(now);
+                let yaw = Quat::from_rotation_y(player.yaw);
+                transform.rotation = yaw;
 
-                if look_delta != Vec2::ZERO {
-                    let sens = fly.sensitivity;
-                    fly.yaw -= look_delta.x * sens;
-                    fly.pitch = (fly.pitch - look_delta.y * sens).clamp(-max_pitch, max_pitch);
-                    transform.rotation = Quat::from_euler(EulerRot::YXZ, fly.yaw, fly.pitch, 0.0);
-                }
+                let wish = (yaw * Vec3::new(input.x, 0.0, -input.y)).normalize_or_zero()
+                    * (WALK_SPEED * sprint);
 
-                if fly.keys.is_empty() || dt <= 0.0 {
-                    continue;
-                }
-
-                let rot = transform.rotation;
-                let mut direction = Vec3::ZERO;
-                if fly.keys.contains(&KeyCode::KeyW) {
-                    direction += rot * Vec3::NEG_Z;
-                }
-                if fly.keys.contains(&KeyCode::KeyS) {
-                    direction -= rot * Vec3::NEG_Z;
-                }
-                if fly.keys.contains(&KeyCode::KeyD) {
-                    direction += rot * Vec3::X;
-                }
-                if fly.keys.contains(&KeyCode::KeyA) {
-                    direction -= rot * Vec3::X;
-                }
-                if fly.keys.contains(&KeyCode::Space) {
-                    direction += Vec3::Y;
-                }
-                if fly.keys.contains(&KeyCode::ShiftLeft) {
-                    direction -= Vec3::Y;
-                }
-
-                let direction = direction.normalize_or_zero();
-                if direction == Vec3::ZERO {
-                    continue;
-                }
-
-                let boost = if fly.keys.contains(&KeyCode::ControlLeft) {
-                    4.0
+                let current = Vec3::new(body.linear_velocity.x, 0.0, body.linear_velocity.z);
+                let accel = if body.grounded {
+                    GROUND_ACCEL
                 } else {
-                    1.0
+                    AIR_ACCEL
                 };
-                transform.position += direction * (fly.speed * boost * dt);
-            }
-        }
 
-        fn mouse_lock(
-            mut mouse_events: MessageReader<MouseEvent>,
-            mut windows: Query<&mut Window, With<PrimaryWindow>>,
-        ) {
-            let window = windows.iter_mut().next().expect("window not initialised");
+                let mut change = wish - current;
+                let limit = accel * dt;
 
-            for event in mouse_events.read() {
-                if let MouseEvent::ButtonDown { window: _, button } = event {
-                    match button {
-                        MouseButton::Left => window.set_cursor_mode(CursorMode::Disabled),
-                        MouseButton::Right => window.set_cursor_mode(CursorMode::Normal),
-                        _ => {}
-                    }
+                if change.length() > limit {
+                    change = change.normalize() * limit;
+                }
+
+                body.linear_velocity.x += change.x;
+                body.linear_velocity.z += change.z;
+
+                if jump && body.grounded {
+                    body.linear_velocity.y = JUMP_SPEED;
                 }
             }
         }
 
-        fn draw_cube(
-            mut ctx: RenderContext,
-            mut cmd: Commands,
-            scene: Option<Res<Scene>>,
-            materials: Option<ResMut<Materials>>,
-            mut meshes: ResMut<Assets<Mesh>>,
+        fn follow_player(
+            players: Query<(Entity, &Player)>,
+            cameras: Query<Entity, With<PlayerCamera>>,
+            mut transforms: Query<&mut Transform>,
         ) {
-            let Some(scene) = scene else {
-                let (Some(gpu), Some(mut materials)) = (ctx.gpu(), materials) else {
-                    return;
-                };
-
-                let texture = gpu
-                    .upload_texture(
-                        &TextureDesc {
-                            label: "checkerboard",
-                            size: [8, 8],
-                            ..Default::default()
-                        },
-                        &checkerboard(),
-                    )
-                    .expect("failed to upload the checkerboard");
-
-                let cube = meshes.add(Mesh::upload(gpu, &MeshData::cube()));
-                let material = materials.create(gpu, Colour::hex(0xe8742a), Some(&texture));
-
-                cmd.insert_resource(Scene {
-                    cube,
-                    material,
-                    start: Instant::now(),
-                });
+            let Some((player_entity, player)) = players.iter().next() else {
                 return;
             };
 
-            let t = scene.start.elapsed().as_secs_f32();
+            let (yaw, pitch) = (player.yaw, player.pitch);
 
-            ctx.draw_mesh(
-                &scene.cube,
-                scene.material,
-                Transform {
-                    rotation: Quat::from_rotation_y(t) * Quat::from_rotation_x(t * 0.5),
-                    ..Default::default()
-                },
-            );
-        }
+            let Some(position) = transforms.get_mut(player_entity).map(|t| t.position) else {
+                return;
+            };
 
-        fn update_title(mut window: Query<&mut Window, With<PrimaryWindow>>, time: Res<Time>) {
-            window.iter_mut().for_each(|win| {
-                win.set_title(format!(
-                    "Steller Window (FPS: {})",
-                    time.fps().round() as u32
-                ));
-            });
+            for camera in cameras.iter() {
+                let Some(transform) = transforms.get_mut(camera) else {
+                    continue;
+                };
+
+                transform.position = position + Vec3::Y * EYE_HEIGHT;
+                transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0);
+            }
         }
 
         App::default()
-            .add_plugin(BasePlugin)
-            .add_plugin(LogPlugin::info())
-            .add_plugin(AssetPlugin::default())
-            .add_plugin(WindowPlugin::default())
-            .add_plugin(GpuPlugin)
-            .add_plugin(Render3dPlugin::default())
-            .add_system(First, update_title)
+            .add_plugins(DefaultPlugins)
             .add_system(Startup, spawn_scene)
-            .add_system(First, fly_camera)
-            .add_system(First, mouse_lock)
-            .add_system(Render, draw_cube)
+            .add_system(First, update_title)
+            .add_system(First, player_controller)
+            .add_system(Update, follow_player)
             .run();
     }
 }

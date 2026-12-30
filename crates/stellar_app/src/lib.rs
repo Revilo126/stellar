@@ -4,6 +4,7 @@
 pub mod app;
 pub mod base;
 pub mod lifecycle;
+pub mod plugin_groups;
 pub mod plugins;
 pub mod schedule;
 
@@ -12,6 +13,7 @@ pub mod prelude {
         app::App,
         base::{AppState, BasePlugin, Exit, First, Last, Startup, Time, Update},
         lifecycle::ScheduleLabel,
+        plugin_groups::{PluginGroup, PluginGroupBuilder},
         plugins::Plugin,
     };
 }

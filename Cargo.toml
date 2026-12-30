@@ -28,6 +28,8 @@ tobj = "4.0.5"
 
 image = { version = "0.25.10", features = ["png", "jpeg", "ico"] }
 
+parry3d = "0.31.1"
+
 # rodio = "0.23.0"
 
 # Internal
@@ -40,6 +42,7 @@ stellar_image = { path = "./crates/stellar_image", version = "0.1.0" }
 stellar_input = { path = "./crates/stellar_input", version = "0.1.0" }
 stellar_log = { path = "./crates/stellar_log", version = "0.1.0" }
 stellar_math = { path = "./crates/stellar_math", version = "0.1.0" }
+stellar_physics = { path = "./crates/stellar_physics", version = "0.1.0" }
 stellar_render_3d = { path = "./crates/stellar_render_3d", version = "0.1.0" }
 # stellar_sound = { path = "./crates/stellar_sound", version = "0.1.0" } # ?
 stellar_window = { path = "./crates/stellar_window", version = "0.1.0" }

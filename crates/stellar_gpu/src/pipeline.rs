@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use fent_ecs::prelude::*;
 
+use stellar_assets::prelude::*;
+
 use crate::{gpu::Gpu, shader::Shader};
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -14,12 +16,12 @@ pub struct VertexLayout {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct PipelineDesc {
     pub label: &'static str,
-    pub shader: Shader,
+    pub shader: AssetId<Shader>,
     pub vs_entry: &'static str,
     pub fs_entry: &'static str,
     pub vertex_layouts: Vec<VertexLayout>,
     pub bind_group_layouts: Vec<wgpu::BindGroupLayout>,
-    pub color_format: wgpu::TextureFormat,
+    pub color_format: Option<wgpu::TextureFormat>,
     pub blend: Option<wgpu::BlendState>,
     pub depth_format: Option<wgpu::TextureFormat>,
     pub depth_write: bool,
@@ -30,22 +32,35 @@ pub struct PipelineDesc {
 
 #[derive(Resource, Default)]
 pub struct PipelineCache {
-    pipelines: HashMap<PipelineDesc, wgpu::RenderPipeline>,
+    pipelines: HashMap<(PipelineDesc, u32), wgpu::RenderPipeline>,
 }
 
 impl PipelineCache {
-    pub fn get(&mut self, gpu: &Gpu, desc: &PipelineDesc) -> wgpu::RenderPipeline {
-        if let Some(pipeline) = self.pipelines.get(desc) {
-            return pipeline.clone();
+    pub fn get(
+        &mut self,
+        gpu: &Gpu,
+        shaders: &Assets<Shader>,
+        desc: &PipelineDesc,
+    ) -> Option<wgpu::RenderPipeline> {
+        let version = shaders.version(desc.shader)?;
+        let key = (desc.clone(), version);
+
+        if let Some(pipeline) = self.pipelines.get(&key) {
+            return Some(pipeline.clone());
         }
 
-        let pipeline = build_pipeline(gpu, desc);
-        self.pipelines.insert(desc.clone(), pipeline.clone());
-        pipeline
+        let shader = shaders.get(desc.shader)?;
+        let pipeline = build_pipeline(gpu, shader, desc);
+        self.pipelines.insert(key, pipeline.clone());
+        Some(pipeline)
+    }
+
+    pub fn retain_current(&mut self, shaders: &Assets<Shader>) {
+        self.pipelines
+            .retain(|(desc, version), _| shaders.version(desc.shader) == Some(*version));
     }
 }
-
-fn build_pipeline(gpu: &Gpu, desc: &PipelineDesc) -> wgpu::RenderPipeline {
+fn build_pipeline(gpu: &Gpu, shader: &Shader, desc: &PipelineDesc) -> wgpu::RenderPipeline {
     let buffers: Vec<Option<wgpu::VertexBufferLayout>> = desc
         .vertex_layouts
         .iter()
@@ -82,25 +97,29 @@ fn build_pipeline(gpu: &Gpu, desc: &PipelineDesc) -> wgpu::RenderPipeline {
         bias: wgpu::DepthBiasState::default(),
     });
 
+    let targets = desc.color_format.map(|format| {
+        [Some(wgpu::ColorTargetState {
+            format,
+            blend: desc.blend,
+            write_mask: wgpu::ColorWrites::ALL,
+        })]
+    });
+
     gpu.device
         .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(desc.label),
             layout: layout.as_ref(),
             vertex: wgpu::VertexState {
-                module: &desc.shader.module,
+                module: &shader.module,
                 entry_point: Some(desc.vs_entry),
                 compilation_options: Default::default(),
                 buffers: &buffers,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &desc.shader.module,
+            fragment: targets.as_ref().map(|targets| wgpu::FragmentState {
+                module: &shader.module,
                 entry_point: Some(desc.fs_entry),
                 compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: desc.color_format,
-                    blend: desc.blend,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets,
             }),
             primitive: wgpu::PrimitiveState {
                 topology: desc.topology,

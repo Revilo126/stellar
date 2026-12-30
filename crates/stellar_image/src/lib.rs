@@ -18,6 +18,11 @@ impl Image {
         })
     }
 
+    #[inline]
+    pub fn from_raw(size: [u32; 2], pixels: Vec<u8>) -> Self {
+        Self { size, pixels }
+    }
+
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error + Send + Sync>> {
         let rgba = ImageReader::open(path)?.decode()?.to_rgba8();
 
@@ -27,19 +32,23 @@ impl Image {
         })
     }
 
+    #[inline]
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
 
+    #[inline]
     pub fn width(&self) -> u32 {
         self.size[0]
     }
 
+    #[inline]
     pub fn height(&self) -> u32 {
         self.size[1]
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
+    #[inline]
+    pub fn pixels(&self) -> Vec<u8> {
         self.pixels.clone()
     }
 }

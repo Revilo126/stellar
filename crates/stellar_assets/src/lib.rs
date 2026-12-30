@@ -6,6 +6,7 @@ pub(crate) mod system;
 
 pub mod prelude {
     pub use crate::{
+        AppAssetsExt,
         AssetConfig,
         AssetPlugin,
         asset::{Asset, AssetError, Prepare},

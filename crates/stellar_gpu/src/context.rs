@@ -10,7 +10,9 @@ use fent_ecs::{
 };
 
 use crate::{
-    command::{FrameQueue, QueuedCommand, RenderCommand, RenderCommands, WindowTarget},
+    command::{
+        EncoderCommand, FrameQueue, QueuedCommand, RenderCommand, RenderCommands, WindowTarget,
+    },
     gpu::Gpu,
     submissions::{Submissions, Submitted},
 };
@@ -61,6 +63,11 @@ impl RenderContext<'_> {
             target: self.target,
             command: Box::new(command),
         });
+        self
+    }
+
+    pub fn push_encoder(&mut self, command: impl EncoderCommand) -> &mut Self {
+        self.commands.encoders.push(Box::new(command));
         self
     }
 
@@ -132,6 +139,13 @@ impl SystemParam for RenderContext<'_> {
                 }
                 None => log::error!("Submissions resource is missing, dropping draws"),
             }
+        }
+
+        let encoders = mem::take(&mut state.1.encoders);
+        if !encoders.is_empty()
+            && let Some(queue) = world.get_mut_resource::<FrameQueue>()
+        {
+            queue.encoders.extend(encoders);
         }
     }
 }

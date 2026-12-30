@@ -126,12 +126,9 @@ fn sync_windows(
         window.set_resizable(config.resizable);
 
         if config.icon.is_some() {
-            let icon = config
-                .icon
-                .clone()
-                .expect("icon_changed set when no icon is set");
+            let icon = config.icon.clone().unwrap();
             window.set_icon(vec![
-                RgbaImage::from_raw(icon.width(), icon.height(), icon.to_bytes())
+                RgbaImage::from_raw(icon.width(), icon.height(), icon.pixels())
                     .expect("failed to create icon"),
             ]);
         }
@@ -477,7 +474,7 @@ pub(crate) fn glfw_update_windows(
                     .clone()
                     .expect("icon_changed set when no icon is set");
                 glfw_window.window.set_icon(vec![
-                    RgbaImage::from_raw(icon.width(), icon.height(), icon.to_bytes())
+                    RgbaImage::from_raw(icon.width(), icon.height(), icon.pixels())
                         .expect("failed to create icon"),
                 ]);
 

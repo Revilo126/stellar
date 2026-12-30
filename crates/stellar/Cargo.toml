@@ -14,6 +14,7 @@ stellar_image.workspace = true
 stellar_input.workspace = true
 stellar_log.workspace = true
 stellar_math.workspace = true
+stellar_physics.workspace = true
 stellar_render_3d.workspace = true
 stellar_window.workspace = true
 
@@ -23,3 +24,7 @@ glam.workspace = true
 [[example]]
 name = "default_window"
 path = "examples/default_window.rs"
+
+[[example]]
+name = "window_icon"
+path = "examples/window_icon.rs"

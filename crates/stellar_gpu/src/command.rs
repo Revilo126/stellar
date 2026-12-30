@@ -3,16 +3,26 @@ use fent_ecs::prelude::*;
 use crate::submissions::Submissions;
 
 pub trait RenderCommand: Send + Sync + 'static {
-    fn run(&self, pass: &mut wgpu::RenderPass<'_>);
+    fn run(&self, pass: &mut wgpu::RenderPass<'static>);
 }
 
-impl<F: Fn(&mut wgpu::RenderPass<'_>) + Send + Sync + 'static> RenderCommand for F {
-    fn run(&self, pass: &mut wgpu::RenderPass<'_>) {
+impl<F: Fn(&mut wgpu::RenderPass<'static>) + Send + Sync + 'static> RenderCommand for F {
+    fn run(&self, pass: &mut wgpu::RenderPass<'static>) {
         self(pass)
     }
 }
 
-#[derive(Clone, Copy, Default)]
+pub trait EncoderCommand: Send + Sync + 'static {
+    fn run(&self, encoder: &mut wgpu::CommandEncoder);
+}
+
+impl<F: Fn(&mut wgpu::CommandEncoder) + Send + Sync + 'static> EncoderCommand for F {
+    fn run(&self, encoder: &mut wgpu::CommandEncoder) {
+        self(encoder)
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum WindowTarget {
     #[default]
     All,
@@ -41,9 +51,11 @@ pub(crate) struct QueuedCommand {
 pub struct RenderCommands {
     pub(crate) commands: Vec<QueuedCommand>,
     pub(crate) pending: Vec<Box<dyn FnOnce(&mut Submissions) + Send + Sync>>,
+    pub(crate) encoders: Vec<Box<dyn EncoderCommand>>,
 }
 
 #[derive(Resource, Default)]
 pub(crate) struct FrameQueue {
     pub(crate) commands: Vec<QueuedCommand>,
+    pub(crate) encoders: Vec<Box<dyn EncoderCommand>>,
 }

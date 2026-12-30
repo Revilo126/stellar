@@ -1,56 +1,85 @@
 use bytemuck::{Pod, Zeroable};
 use fent_ecs::prelude::*;
+use stellar_assets::prelude::*;
 use stellar_gpu::prelude::*;
 use stellar_math::prelude::*;
+
+use crate::render::Render3dState;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct MaterialUniform {
     base_color: [f32; 4],
+    surface: [f32; 4], // roughness, reflectivity, padding, padding
+}
+
+#[derive(Component, Clone)]
+pub struct MeshMaterial3d(pub AssetHandler<Material>);
+
+pub struct MaterialSource {
+    pub base_color: Colour,
+    pub texture: Option<AssetHandler<Texture>>,
+    pub roughness: f32,
+    pub reflectivity: f32,
 }
 
 pub struct Material {
-    uniform: UniformBuffer<MaterialUniform>,
+    _texture: Option<AssetHandler<Texture>>,
     pub(crate) group: wgpu::BindGroup,
 }
 
-#[derive(Component, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct MaterialHandle(pub usize);
+impl Asset for Material {
+    type Source = MaterialSource;
+    type Param = (
+        Option<Res<'static, Gpu>>,
+        Option<Res<'static, Render3dState>>,
+        Option<Res<'static, Assets<Texture>>>,
+    );
 
-#[derive(Resource)]
-pub struct Materials {
-    items: Vec<Material>,
-    layout: wgpu::BindGroupLayout,
-    white: Texture,
-}
-
-impl Materials {
-    pub(crate) fn new(layout: wgpu::BindGroupLayout, white: Texture) -> Self {
-        Self {
-            items: Vec::new(),
-            layout,
-            white,
-        }
+    fn extensions() -> &'static [&'static str] {
+        &["material"]
     }
 
-    pub fn create(
-        &mut self,
-        gpu: &Gpu,
-        colour: Colour,
-        texture: Option<&Texture>,
-    ) -> MaterialHandle {
-        let texture = texture.unwrap_or(&self.white);
+    fn prepare(
+        source: MaterialSource,
+        param: &mut <Self::Param as SystemParam>::Item<'_>,
+    ) -> Prepare<Self> {
+        let (gpu, state, textures) = param;
+
+        let (Some(gpu), Some(state), Some(textures)) =
+            (gpu.as_deref(), state.as_deref(), textures.as_deref())
+        else {
+            return Prepare::Retry(source);
+        };
+
+        let texture = if let Some(handler) = source.texture.as_ref() {
+            match textures.get(handler.id()) {
+                Some(texture) => texture,
+                None => {
+                    return match textures.load_state(handler.id()) {
+                        Some(LoadState::Failed) => {
+                            Prepare::Failed("Material texture failed to load".into())
+                        }
+                        Some(LoadState::Loading | LoadState::Loaded) => Prepare::Retry(source),
+                        None => Prepare::Failed("Material texture handle is invalid".into()),
+                    };
+                }
+            }
+        } else {
+            &state.white
+        };
 
         let uniform = gpu.create_uniform_buffer(
             "material",
             &MaterialUniform {
-                base_color: colour.to_array(),
+                base_color: source.base_color.to_array(),
+                surface: [source.roughness, source.reflectivity, 0.0, 0.0],
             },
         );
 
         let group = gpu.create_bind_group(
             "material",
-            &self.layout,
+            &state.material_layout,
             &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -67,22 +96,9 @@ impl Materials {
             ],
         );
 
-        self.items.push(Material { uniform, group });
-        MaterialHandle(self.items.len() - 1)
-    }
-
-    pub fn get(&self, handle: MaterialHandle) -> Option<&Material> {
-        self.items.get(handle.0)
-    }
-
-    pub fn set_colour(&self, gpu: &Gpu, handle: MaterialHandle, colour: Colour) {
-        if let Some(material) = self.get(handle) {
-            gpu.write_uniform(
-                &material.uniform,
-                &MaterialUniform {
-                    base_color: colour.to_array(),
-                },
-            );
-        }
+        Prepare::Ready(Material {
+            _texture: source.texture,
+            group,
+        })
     }
 }

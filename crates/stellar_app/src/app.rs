@@ -4,6 +4,7 @@ use fent_ecs::{component::resource::Resource as ResourceTrait, prelude::*};
 use crate::{
     base::{AppState, Exit},
     lifecycle::{ScheduleLabel, schedule_id},
+    plugin_groups::PluginGroup,
     plugins::Plugin,
     schedule::Schedules,
 };
@@ -73,6 +74,11 @@ impl App {
 
     pub fn add_plugin(&mut self, plugin: impl Plugin) -> &mut Self {
         plugin.build(self);
+        self
+    }
+
+    pub fn add_plugins(&mut self, group: impl PluginGroup) -> &mut Self {
+        group.build().finish(self);
         self
     }
 

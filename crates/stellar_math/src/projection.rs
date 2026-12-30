@@ -23,3 +23,39 @@ pub fn look_at_rh(eye: Vec3, center: Vec3, up: Vec3) -> Mat4 {
         Vec4::new(-s.dot(eye), -u.dot(eye), f.dot(eye), 1.0),
     )
 }
+
+pub fn orthographic_rh(half_extent: f32, near: f32, far: f32) -> Mat4 {
+    let range = near - far;
+
+    Mat4::from_cols(
+        Vec4::new(1.0 / half_extent, 0.0, 0.0, 0.0),
+        Vec4::new(0.0, 1.0 / half_extent, 0.0, 0.0),
+        Vec4::new(0.0, 0.0, 1.0 / range, 0.0),
+        Vec4::new(0.0, 0.0, near / range, 1.0),
+    )
+}
+
+pub fn directional_shadow_matrix(
+    direction: Vec3,
+    focus: Vec3,
+    half_extent: f32,
+    depth: f32,
+    resolution: u32,
+) -> Mat4 {
+    let forward = direction.normalize();
+    let up_hint = if forward.y.abs() > 0.99 {
+        Vec3::Z
+    } else {
+        Vec3::Y
+    };
+    let right = forward.cross(up_hint).normalize();
+    let up = right.cross(forward);
+
+    let texel = 2.0 * half_extent / resolution as f32;
+    let snap = |v: f32| (v / texel).round() * texel;
+    let centre =
+        right * snap(focus.dot(right)) + up * snap(focus.dot(up)) + forward * focus.dot(forward);
+
+    let eye = centre - forward * depth;
+    orthographic_rh(half_extent, 0.0, depth * 2.0) * look_at_rh(eye, centre, up)
+}

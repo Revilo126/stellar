@@ -19,9 +19,11 @@ pub mod prelude {
     };
 }
 
+/// Marker used to distinctuate the main window of a program.
 #[derive(Component)]
 pub struct PrimaryWindow;
 
+/// Used to mark a window that should/can't be attached with a renderer.
 #[derive(Component)]
 pub struct NoRenderer;
 

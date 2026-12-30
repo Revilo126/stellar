@@ -4,7 +4,7 @@ pub(crate) mod light;
 pub(crate) mod material;
 pub(crate) mod mesh;
 pub(crate) mod render;
-// pub(crate) mod skybox;
+pub(crate) mod skybox;
 
 pub mod prelude {
     pub use crate::{
@@ -12,8 +12,9 @@ pub mod prelude {
         camera::Camera3d,
         ext::RenderContext3d,
         light::{AmbientLight, DirectionalLight},
-        material::{Material, MaterialHandle, Materials},
+        material::{Material, MaterialSource, MeshMaterial3d},
         mesh::{Mesh, Mesh3d, MeshData, MeshVertex},
+        skybox::{Cubemap, CubemapFaces, Skybox},
     };
 }
 
@@ -24,8 +25,10 @@ use stellar_gpu::prelude::*;
 use crate::{
     camera::{init_cameras, update_cameras},
     light::{AmbientLight, init_lights, update_lights},
+    material::Material,
     mesh::Mesh,
     render::{draw_meshes, init_render3d},
+    skybox::{Cubemap, draw_skybox},
 };
 
 /// The [`Plugin`] to enable 3d rendering.
@@ -51,12 +54,15 @@ impl Plugin for Render3dPlugin {
             });
 
         app.add_asset::<Mesh>()
+            .add_asset::<Material>()
+            .add_asset::<Cubemap>()
             .insert_resource(self.ambient_light.unwrap_or_default())
             .add_system(First, init_render3d)
             .add_system(First, init_lights)
             .add_system(Render, init_cameras)
             .add_system(Render, update_lights)
             .add_system(Render, update_cameras)
-            .add_system(RenderPrepare, draw_meshes);
+            .add_system(RenderPrepare, draw_meshes)
+            .add_system(RenderPrepare, draw_skybox);
     }
 }
