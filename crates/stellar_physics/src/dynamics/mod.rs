@@ -6,7 +6,7 @@ pub use step::{Gravity, PhysicsConfig};
 
 use fent_ecs::prelude::*;
 use glam::{Mat3, Quat, Vec3};
-use stellar_math::prelude::Transform;
+use stellar_math::prelude::Transform3d;
 
 use crate::{collision::Collider, geometry::Isometry};
 
@@ -172,7 +172,7 @@ pub(crate) struct BodyState {
 }
 
 impl BodyState {
-    pub fn new(body: &RigidBody, collider: &Collider, transform: &Transform) -> Self {
+    pub fn new(body: &RigidBody, collider: &Collider, transform: &Transform3d) -> Self {
         Self {
             kind: body.kind,
             pose: Isometry::from(transform),
@@ -197,7 +197,7 @@ impl BodyState {
         r * self.inverse_inertia_local * r.transpose()
     }
 
-    pub fn write_back(&self, body: &mut RigidBody, transform: &mut Transform) {
+    pub fn write_back(&self, body: &mut RigidBody, transform: &mut Transform3d) {
         if self.kind == BodyKind::Static {
             return;
         }

@@ -239,7 +239,7 @@ pub(crate) fn draw_meshes(
     shaders: Res<Assets<Shader>>,
     meshes: Res<Assets<Mesh>>,
     mut submissions: ResMut<Submissions>,
-    objects: Query<(&Transform, &Mesh3d, &MeshMaterial3d)>,
+    objects: Query<(&Transform3d, &Mesh3d, &MeshMaterial3d)>,
     cameras: Query<(&Camera3d, &CameraGpu)>,
     primary: Query<&WindowSurface, With<PrimaryWindow>>,
     windows: Query<&WindowSurface>,

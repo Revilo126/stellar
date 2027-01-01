@@ -1,13 +1,13 @@
 use stellar_assets::prelude::*;
 use stellar_gpu::prelude::*;
-use stellar_math::prelude::Transform;
+use stellar_math::prelude::Transform3d;
 
 use crate::{material::Material, mesh::Mesh};
 
 pub(crate) struct MeshDraw {
     pub mesh: AssetHandler<Mesh>,
     pub material: AssetHandler<Material>,
-    pub transform: Transform,
+    pub transform: Transform3d,
 }
 
 pub trait RenderContext3d {
@@ -15,7 +15,7 @@ pub trait RenderContext3d {
         &mut self,
         mesh: &AssetHandler<Mesh>,
         material: &AssetHandler<Material>,
-        transform: Transform,
+        transform: Transform3d,
     ) -> &mut Self;
 }
 
@@ -24,7 +24,7 @@ impl RenderContext3d for RenderContext<'_> {
         &mut self,
         mesh: &AssetHandler<Mesh>,
         material: &AssetHandler<Material>,
-        transform: Transform,
+        transform: Transform3d,
     ) -> &mut Self {
         self.set_layer(LAYER_3D);
         self.submit(MeshDraw {

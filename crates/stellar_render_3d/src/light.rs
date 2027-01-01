@@ -120,8 +120,8 @@ pub(crate) fn update_lights(
     gpu: Option<Res<Gpu>>,
     lights: Option<Res<LightsGpu>>,
     ambient: Option<Res<AmbientLight>>,
-    suns: Query<(&DirectionalLight, &Transform)>,
-    cameras: Query<(&Camera3d, &Transform)>,
+    suns: Query<(&DirectionalLight, &Transform3d)>,
+    cameras: Query<(&Camera3d, &Transform3d)>,
 ) {
     let (Some(gpu), Some(lights)) = (gpu, lights) else {
         return;

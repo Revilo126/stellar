@@ -21,6 +21,7 @@ pub mod prelude {
 use stellar_app::prelude::*;
 use stellar_assets::AppAssetsExt;
 use stellar_gpu::prelude::*;
+use stellar_math::prelude::Colour;
 
 use crate::{
     camera::{init_cameras, update_cameras},
@@ -40,14 +41,21 @@ pub struct Render3dPlugin {
 
 impl Plugin for Render3dPlugin {
     fn build(&self, app: &mut App) {
+        let clear_colour = {
+            app.get_resource::<GpuConfig>()
+                .expect("GpuConfig not inserted yet")
+                .clear_colour
+                .unwrap_or(Colour::BLACK)
+        };
+
         app.get_mut_resource::<PassConfigs>()
             .expect("PassConfigs not inserted yet")
             .set(PassConfig {
-                layer: 0,
+                layer: LAYER_3D,
                 clear_color: Some(wgpu::Color {
-                    r: 0.0,
-                    g: 0.0,
-                    b: 0.0,
+                    r: clear_colour.r as f64,
+                    g: clear_colour.g as f64,
+                    b: clear_colour.b as f64,
                     a: 1.0,
                 }),
                 depth: Some(DepthConfig { clear: Some(0.0) }),

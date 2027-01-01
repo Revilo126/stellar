@@ -11,7 +11,9 @@ pub mod schedule;
 pub mod prelude {
     pub use crate::{
         app::App,
-        base::{AppState, BasePlugin, Exit, First, Last, Startup, Time, Update},
+        base::{
+            AppState, BasePlugin, Exit, First, Last, PostUpdate, PreUpdate, Startup, Time, Update,
+        },
         lifecycle::ScheduleLabel,
         plugin_groups::{PluginGroup, PluginGroupBuilder},
         plugins::Plugin,

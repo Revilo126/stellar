@@ -139,8 +139,3 @@ pub(crate) fn init_gpu(
         return;
     }
 }
-
-#[derive(Resource)]
-pub struct GpuConfig {
-    pub vsync: bool,
-}

@@ -103,7 +103,7 @@ pub(crate) fn update_cameras(
     gpu: Option<Res<Gpu>>,
     primary: Query<&WindowSurface, With<PrimaryWindow>>,
     mut windows: Query<&WindowSurface>,
-    cameras: Query<(&Camera3d, &Transform, &CameraGpu)>,
+    cameras: Query<(&Camera3d, &Transform3d, &CameraGpu)>,
 ) {
     let Some(gpu) = gpu else { return };
 

@@ -18,12 +18,28 @@ impl ScheduleLabel for First {
     }
 }
 
+pub struct PreUpdate;
+
+impl ScheduleLabel for PreUpdate {
+    fn priority() -> isize {
+        -1
+    }
+}
+
 /// Runs every update
 pub struct Update;
 
 impl ScheduleLabel for Update {
     fn priority() -> isize {
         0
+    }
+}
+
+pub struct PostUpdate;
+
+impl ScheduleLabel for PostUpdate {
+    fn priority() -> isize {
+        1
     }
 }
 

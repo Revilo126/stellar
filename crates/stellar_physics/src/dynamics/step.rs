@@ -1,7 +1,7 @@
 use fent_ecs::prelude::*;
 use glam::{Quat, Vec3};
 use stellar_app::prelude::*;
-use stellar_math::prelude::Transform;
+use stellar_math::prelude::Transform3d;
 
 use super::{BodyKind, BodyState, RigidBody, solver::solve};
 use crate::collision::{BroadphaseEntry, Collider, find_pairs};
@@ -22,7 +22,7 @@ pub(crate) fn physics_step(
     gravity: Res<Gravity>,
     config: Res<PhysicsConfig>,
     mut accumulator: Local<f32>,
-    mut bodies: Query<(&mut RigidBody, &Collider, &mut Transform)>,
+    mut bodies: Query<(&mut RigidBody, &Collider, &mut Transform3d)>,
 ) {
     for (body, collider, _) in bodies.iter_mut() {
         if body.mass_dirty {
@@ -131,7 +131,7 @@ mod test {
     fn state(body: &mut RigidBody, collider: &Collider, position: Vec3) -> BodyState {
         body.refresh_mass(collider);
 
-        BodyState::new(body, collider, &Transform::from_position(position))
+        BodyState::new(body, collider, &Transform3d::from_position(position))
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use glam::{Quat, Vec3};
-use stellar_math::prelude::Transform;
+use stellar_math::prelude::Transform3d;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Isometry {
@@ -57,8 +57,8 @@ impl Isometry {
     }
 }
 
-impl From<&Transform> for Isometry {
-    fn from(transform: &Transform) -> Self {
+impl From<&Transform3d> for Isometry {
+    fn from(transform: &Transform3d) -> Self {
         Self {
             position: transform.position,
             rotation: transform.rotation,

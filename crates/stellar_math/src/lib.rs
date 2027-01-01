@@ -8,7 +8,7 @@ pub mod prelude {
         projection::{
             directional_shadow_matrix, look_at_rh, orthographic_rh, perspective_reverse_z_infinite,
         },
-        transform::Transform,
+        transform::{Transform2d, Transform3d},
     };
 
     pub use glam::prelude::*;

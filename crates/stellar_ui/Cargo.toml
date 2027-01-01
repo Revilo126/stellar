@@ -1,0 +1,23 @@
+[package]
+name = "stellar_ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+fent_ecs.workspace = true
+
+stellar_app.workspace = true
+stellar_assets.workspace = true
+stellar_gpu.workspace = true
+stellar_image.workspace = true
+stellar_input.workspace = true
+stellar_math.workspace = true
+stellar_window.workspace = true
+
+log.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+fontdue = "0.9"

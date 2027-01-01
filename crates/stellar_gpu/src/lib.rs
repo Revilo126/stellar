@@ -21,7 +21,7 @@ pub mod prelude {
     pub use wgpu;
 
     pub use crate::{
-        GpuPlugin, Render, RenderBegin, RenderEnd, RenderPrepare,
+        GpuConfig, GpuPlugin, Render, RenderBegin, RenderEnd, RenderPrepare,
         bind_group::{
             BindGroupLayouts, comparison_sampler_entry, cube_texture_entry, depth_texture_entry,
             sampler_entry, texture_entry, uniform_entry,
@@ -31,7 +31,7 @@ pub mod prelude {
         command::{RenderCommand, RenderCommands, WindowTarget},
         context::{LAYER_2D, LAYER_3D, LAYER_UI, RenderContext},
         depth::DepthTarget,
-        gpu::{Gpu, GpuConfig},
+        gpu::Gpu,
         pass::{DepthConfig, PassConfig, PassConfigs},
         pipeline::{PipelineCache, PipelineDesc, VertexLayout},
         shader::{Shader, ShaderSource},
@@ -51,12 +51,10 @@ use pipeline::PipelineCache;
 use stellar_app::prelude::*;
 use stellar_assets::AppAssetsExt;
 use stellar_derive::ScheduleLabel;
+use stellar_math::prelude::Colour;
 use surface::{init_surfaces, on_resize};
 
-use crate::{
-    gpu::GpuConfig, shader::Shader, submissions::Submissions, surface::apply_vsync,
-    texture::Texture,
-};
+use crate::{shader::Shader, submissions::Submissions, texture::Texture};
 
 #[derive(ScheduleLabel)]
 #[schedule(priority = 3000)]
@@ -74,8 +72,19 @@ pub struct RenderPrepare;
 #[schedule(priority = 1000)]
 pub struct RenderEnd;
 
+/// The [`Plugin`] used to enable all Gpu-related functionality
 #[derive(Default)]
-pub struct GpuPlugin;
+pub struct GpuPlugin {
+    /// The default colour used when clearing
+    pub clear_colour: Option<Colour>,
+}
+
+/// Stored options for the Gpu
+#[derive(Resource)]
+pub struct GpuConfig {
+    /// The default colour used when clearing
+    pub clear_colour: Option<Colour>,
+}
 
 impl Plugin for GpuPlugin {
     fn build(&self, app: &mut App) {
@@ -86,11 +95,12 @@ impl Plugin for GpuPlugin {
             .insert_resource(PipelineCache::default())
             .insert_resource(BindGroupLayouts::default())
             .insert_resource(Submissions::default())
-            .insert_resource(GpuConfig { vsync: true })
+            .insert_resource(GpuConfig {
+                clear_colour: self.clear_colour,
+            })
             .add_system(Startup, setup_resize_event)
             .add_system(First, init_gpu)
             .add_system(First, init_surfaces)
-            .add_system(Last, apply_vsync)
             .add_system(RenderBegin, frame_begin)
             .add_system(RenderEnd, frame_finish);
     }

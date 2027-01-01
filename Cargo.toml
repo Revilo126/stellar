@@ -45,6 +45,7 @@ stellar_math = { path = "./crates/stellar_math", version = "0.1.0" }
 stellar_physics = { path = "./crates/stellar_physics", version = "0.1.0" }
 stellar_render_3d = { path = "./crates/stellar_render_3d", version = "0.1.0" }
 # stellar_sound = { path = "./crates/stellar_sound", version = "0.1.0" } # ?
+stellar_ui = { path = "./crates/stellar_ui", version = "0.1.0" }
 stellar_window = { path = "./crates/stellar_window", version = "0.1.0" }
 
 
